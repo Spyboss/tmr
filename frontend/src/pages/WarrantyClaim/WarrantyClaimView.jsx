@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import {
   Button, Card, Descriptions, Tag, Table, Spin, message, Popconfirm, Select
 } from 'antd';
-import { DownloadOutlined, ArrowLeftOutlined, DeleteOutlined, EditOutlined, ClockCircleOutlined } from '@ant-design/icons';
+import { DownloadOutlined, ArrowLeftOutlined, DeleteOutlined, EditOutlined, ClockCircleOutlined, PlusOutlined } from '@ant-design/icons';
 import { useNavigate, useParams } from 'react-router-dom';
 import apiClient from '../../config/apiClient';
 import moment from 'moment';
@@ -128,6 +128,9 @@ const WarrantyClaimView = () => {
           />
           <Button className="w-full sm:w-auto" icon={<EditOutlined />} onClick={() => navigate(`/warranty-claims/${id}/edit`)}>
             Edit
+          </Button>
+          <Button className="w-full sm:w-auto" type="primary" icon={<PlusOutlined />} onClick={() => navigate('/warranty-claims/new')}>
+            New Claim
           </Button>
           {claim.status !== 'pending' && (
             <Button className="w-full sm:w-auto" icon={<ClockCircleOutlined />} onClick={() => handleStatusChange('pending')}>
