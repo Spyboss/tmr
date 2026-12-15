@@ -249,7 +249,7 @@ const WarrantyClaimForm = () => {
     setItems(updated);
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = async (stayOnForm = false) => {
     try {
       const values = await form.validateFields();
       setLoading(true);
@@ -274,6 +274,26 @@ const WarrantyClaimForm = () => {
       const result = isEditMode
         ? await apiClient.put(`/warranty-claims/${id}`, payload)
         : await apiClient.post('/warranty-claims', payload);
+
+      if (stayOnForm && !isEditMode) {
+        // Clear the form for the next claim and pull the next form number,
+        // so a stack of paper forms can be entered without leaving this screen.
+        message.success('Warranty claim created. Ready for the next one.');
+        form.resetFields();
+        setItems([{ ...emptyItem }]);
+        setWarrantyParts([]);
+        setSelectedPartType(null);
+        setPartCustomLabel('');
+        setPartSerialInput('');
+        setActivePartIdx(null);
+        setSelectedBillId(null);
+        setFormNumberAvailable(null);
+        setFormNumberChecking(false);
+        if (formNumberTimer.current) clearTimeout(formNumberTimer.current);
+        handleSuggestNextNumber();
+        return;
+      }
+
       message.success(`Warranty claim ${isEditMode ? 'updated' : 'created'} successfully`);
       navigate(`/warranty-claims/${result._id}`);
     } catch (error) {
@@ -610,7 +630,12 @@ const WarrantyClaimForm = () => {
 
           <div className="flex flex-col justify-end gap-3 sm:flex-row">
             <Button className="w-full sm:w-auto" onClick={() => navigate(isEditMode ? `/warranty-claims/${id}` : '/warranty-claims')}>Cancel</Button>
-            <Button className="w-full sm:w-auto" type="primary" onClick={handleSubmit} loading={loading}>
+            {!isEditMode && (
+              <Button className="w-full sm:w-auto" onClick={() => handleSubmit(true)} loading={loading}>
+                Create &amp; Add Another
+              </Button>
+            )}
+            <Button className="w-full sm:w-auto" type="primary" onClick={() => handleSubmit(false)} loading={loading}>
               {isEditMode ? 'Update Warranty Claim' : 'Create Warranty Claim'}
             </Button>
           </div>
