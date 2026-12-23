@@ -6,12 +6,12 @@ import {
   ArrowUpOutlined,
   CheckCircleOutlined,
   ClockCircleOutlined,
+  CompassOutlined,
   DashboardOutlined,
   DollarOutlined,
   FileTextOutlined,
   LineChartOutlined,
   PlusOutlined,
-  QuestionCircleOutlined,
   ReloadOutlined,
   ShoppingCartOutlined,
   WarningOutlined,
@@ -33,10 +33,10 @@ const card = 'rounded-xl border border-slate-200 bg-white shadow-sm dark:border-
 const muted = 'text-slate-500 dark:text-slate-400';
 
 const trendTone = trend => trend === 'increasing'
-  ? 'bg-emerald-200 text-emerald-900 dark:bg-emerald-400/30 dark:text-emerald-100'
+  ? 'bg-emerald-500 text-white shadow-sm dark:bg-emerald-400 dark:text-emerald-950'
   : trend === 'decreasing'
-    ? 'bg-rose-200 text-rose-900 dark:bg-rose-400/30 dark:text-rose-100'
-    : 'bg-slate-100 text-slate-700 dark:bg-slate-700/80 dark:text-slate-200';
+    ? 'bg-rose-500 text-white shadow-sm dark:bg-rose-400 dark:text-rose-950'
+    : 'bg-slate-500 text-white shadow-sm dark:bg-slate-600 dark:text-white';
 
 function TrendBadge({ trend, value, label, srLabel }) {
   const icon = trend === 'increasing' ? <ArrowUpOutlined /> : trend === 'decreasing' ? <ArrowDownOutlined /> : null;
@@ -102,7 +102,7 @@ function MetricCard({ icon, label, value, note, tone = 'blue', trend, trendValue
     orange: 'text-orange-600 dark:text-orange-400',
     purple: 'text-purple-600 dark:text-purple-400',
     indigo: 'text-indigo-600 dark:text-indigo-400',
-    cyan: 'text-cyan-600 dark:text-cyan-400',
+    fuchsia: 'text-fuchsia-600 dark:text-fuchsia-400',
   };
 
   return (
@@ -320,7 +320,7 @@ export default function Dashboard() {
           <Link to="/inventory/add" className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"><PlusOutlined /> Add stock</Link>
           <Link to="/bills/new" className="inline-flex items-center gap-2 rounded-lg bg-sky-700 px-3.5 py-2.5 text-sm font-semibold text-white transition hover:bg-sky-800 dark:bg-sky-500 dark:text-slate-950 dark:hover:bg-sky-400"><ShoppingCartOutlined /> New sale</Link>
           <Button aria-label="Refresh dashboard" icon={<ReloadOutlined />} onClick={load} loading={loading} size="large" />
-          <Button icon={<QuestionCircleOutlined />} onClick={() => startTour('dashboard')}>Take a tour</Button>
+          <Button icon={<CompassOutlined />} onClick={() => startTour('dashboard')}>Take a tour</Button>
         </div>
       </header>
 
@@ -329,9 +329,9 @@ export default function Dashboard() {
 
       {!loading && !error && analytics && <>
         <section data-tour="dashboard-metrics" aria-label="Key business metrics" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <MetricCard icon={<MotorcycleIcon />} label="Bikes sold this month" value={monthly.soldUnitsMTD || 0} note={unitsDeltaNote} trend={monthly.unitTrendDirection} trendValue={unitsTrendValue} trendLabel={unitsTrendLabel} tone="purple" />
-          <MetricCard icon={<DollarOutlined />} label="Sales revenue" value={money(monthly.revenueMTD)} note={`${percent(monthly.revenueTrendPercent)} vs last month`} trend={monthly.revenueTrendDirection} trendValue={percent(monthly.revenueTrendPercent)} trendLabel="vs last month" tone="cyan" />
-          <MetricCard icon={<LineChartOutlined />} label="Projected month-end sales" value={`${Math.round(monthly.projectedMonthEndUnits || 0)} bikes`} note={`Target: ${monthly.targetUnits || 25} bikes`} tone="green" />
+          <MetricCard icon={<MotorcycleIcon />} label="Bikes sold this month" value={monthly.soldUnitsMTD || 0} note={unitsDeltaNote} trend={monthly.unitTrendDirection} trendValue={unitsTrendValue} trendLabel={unitsTrendLabel} tone="fuchsia" />
+          <MetricCard icon={<DollarOutlined />} label="Sales revenue" value={money(monthly.revenueMTD)} note={`${percent(monthly.revenueTrendPercent)} vs last month`} trend={monthly.revenueTrendDirection} trendValue={percent(monthly.revenueTrendPercent)} trendLabel="vs last month" tone="green" />
+          <MetricCard icon={<LineChartOutlined />} label="Projected month-end sales" value={`${Math.round(monthly.projectedMonthEndUnits || 0)} bikes`} note={`Target: ${monthly.targetUnits || 25} bikes`} tone="indigo" />
           <MetricCard icon={<ClockCircleOutlined />} label="90+ day stock" value={`${analytics.stockPenaltySummary?.totalUnits || 0} bikes`} note={`${analytics.stockPenaltySummary?.totalModels || 0} models · ${money(analytics.stockPenaltySummary?.totalValueAtRisk)} at risk`} tone="orange" />
         </section>
 
