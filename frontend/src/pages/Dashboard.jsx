@@ -15,14 +15,51 @@ import {
   WarningOutlined,
 } from '@ant-design/icons';
 import { Link } from 'react-router-dom';
+import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { LottieLight } from 'lottie-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useAutoTour, useTour } from '../contexts/TourContext';
 import { getInventoryReportAnalytics } from '../services/inventoryService';
+import greetingSunrise from '../assets/lottie/greeting-sunrise.json';
+import greetingSun from '../assets/lottie/greeting-sun.json';
+import greetingSunset from '../assets/lottie/greeting-sunset.json';
 
 const money = value => `Rs. ${Number(value || 0).toLocaleString('en-LK', { maximumFractionDigits: 0 })}`;
 const percent = value => `${Math.abs(Number(value || 0) * 100).toFixed(1)}%`;
 const card = 'rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900/80';
 const muted = 'text-slate-500 dark:text-slate-400';
+
+const trendTone = trend => trend === 'increasing'
+  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-400/25 dark:text-emerald-200'
+  : trend === 'decreasing'
+    ? 'bg-rose-100 text-rose-800 dark:bg-rose-400/25 dark:text-rose-200'
+    : 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200';
+
+function useReducedMotion() {
+  const [reduced, setReduced] = useState(() => (
+    typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+  ));
+  useEffect(() => {
+    const media = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    if (!media) return undefined;
+    const onChange = event => setReduced(event.matches);
+    media.addEventListener('change', onChange);
+    return () => media.removeEventListener('change', onChange);
+  }, []);
+  return reduced;
+}
+
+function GreetingSticker({ asset, emoji }) {
+  const reduced = useReducedMotion();
+  if (reduced) {
+    return <span aria-hidden="true" className="grid h-11 w-11 shrink-0 place-items-center text-3xl sm:h-12 sm:w-12">{emoji}</span>;
+  }
+  return (
+    <span aria-hidden="true" className="grid h-11 w-11 shrink-0 place-items-center sm:h-12 sm:w-12">
+      <LottieLight src={asset} loop autoplay className="h-full w-full" />
+    </span>
+  );
+}
 
 function MetricCard({ icon, label, value, note, tone = 'blue', trend }) {
   const tones = {
@@ -31,11 +68,6 @@ function MetricCard({ icon, label, value, note, tone = 'blue', trend }) {
     purple: 'bg-purple-50 text-purple-700 dark:bg-purple-400/10 dark:text-purple-300',
     indigo: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-400/10 dark:text-indigo-300',
   };
-  const trendClass = trend === 'increasing'
-    ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300'
-    : trend === 'decreasing'
-      ? 'bg-rose-50 text-rose-700 dark:bg-rose-400/10 dark:text-rose-300'
-      : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300';
 
   return (
     <article className={`${card} p-4`}>
@@ -45,7 +77,7 @@ function MetricCard({ icon, label, value, note, tone = 'blue', trend }) {
       </div>
       <div className="mt-3 flex flex-wrap items-end justify-between gap-2">
         <p className="text-xl font-semibold tracking-tight text-slate-950 dark:text-white sm:text-2xl">{value}</p>
-        {trend && <span className={`rounded-full px-2 py-1 text-[11px] font-semibold ${trendClass}`}>
+        {trend && <span className={`rounded-full px-2 py-1 text-[11px] font-semibold ${trendTone(trend)}`}>
           {trend === 'increasing' ? <ArrowUpOutlined /> : trend === 'decreasing' ? <ArrowDownOutlined /> : null} {note}
         </span>}
       </div>
@@ -54,41 +86,115 @@ function MetricCard({ icon, label, value, note, tone = 'blue', trend }) {
   );
 }
 
-function RevenueBars({ rows, maxValue }) {
-  if (!rows.length) return <Empty className="py-10" description="No revenue data for this period" />;
-  const values = rows.map(item => Number(item.revenue || 0));
-  const ceiling = Math.max(maxValue, 1);
-  const points = values.map((value, index) => {
-    const x = rows.length === 1 ? 50 : 8 + index * (84 / (rows.length - 1));
-    const y = 84 - (value / ceiling) * 68;
-    return { x, y, value };
-  });
-  const line = points.map(point => `${point.x},${point.y}`).join(' ');
-  const area = `${points[0].x},92 ${line} ${points[points.length - 1].x},92`;
+function niceCeiling(value) {
+  const target = Math.max(Number(value) || 0, 1) * 1.18;
+  const magnitude = 10 ** Math.floor(Math.log10(target));
+  const step = magnitude / 2;
+  return Math.ceil(target / step) * step;
+}
+
+function MonthTick({ x, y, payload, index, lastIndex }) {
+  const tickIndex = index ?? payload.index;
+  const isLast = tickIndex === lastIndex;
   return (
-    <div className="mt-5">
-      <div className="relative h-36 sm:h-40" role="img" aria-label={`Monthly sales revenue: ${rows.map((row, i) => `${row.label} ${money(points[i].value)}`).join(', ')}`}>
-        <div className="absolute inset-x-0 top-1/4 border-t border-dashed border-slate-200 dark:border-slate-800" />
-        <div className="absolute inset-x-0 top-2/4 border-t border-dashed border-slate-200 dark:border-slate-800" />
-        <div className="absolute inset-x-0 top-3/4 border-t border-dashed border-slate-200 dark:border-slate-800" />
-        <svg className="absolute inset-0 h-full w-full overflow-visible" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-          <defs>
-            <linearGradient id="revenue-area" x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0%" stopColor="#0ea5e9" stopOpacity=".22" />
-              <stop offset="100%" stopColor="#0ea5e9" stopOpacity="0" />
-            </linearGradient>
-          </defs>
-          <polygon points={area} fill="url(#revenue-area)" />
-          <polyline points={line} fill="none" stroke="#0284c7" strokeWidth="1.5" vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
-          {points.map((point, index) => <circle key={rows[index].monthKey} cx={point.x} cy={point.y} r={index === points.length - 1 ? 2.4 : 1.8} fill={index === points.length - 1 ? '#0284c7' : '#fff'} stroke="#0284c7" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />)}
-        </svg>
+    <text
+      x={x}
+      y={y + 12}
+      textAnchor="middle"
+      className={isLast
+        ? 'fill-sky-700 text-[11px] font-semibold dark:fill-sky-300'
+        : 'fill-slate-500 text-[11px] dark:fill-slate-400'}
+    >
+      {payload.value}
+    </text>
+  );
+}
+
+function RevenueDot({ cx, cy, index, lastIndex }) {
+  if (cx == null || cy == null) return null;
+  if (index === lastIndex) {
+    return (
+      <g>
+        <circle cx={cx} cy={cy} r={9} fill="var(--chart-line)" opacity={0.14} />
+        <circle cx={cx} cy={cy} r={4} strokeWidth={2} className="fill-sky-600 stroke-white dark:fill-sky-400 dark:stroke-slate-900" />
+      </g>
+    );
+  }
+  return <circle cx={cx} cy={cy} r={2.75} strokeWidth={1.75} className="fill-white stroke-sky-600 dark:fill-slate-900 dark:stroke-sky-400" />;
+}
+
+function RevenueTooltip({ active, payload, label }) {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs shadow-sm dark:border-slate-700 dark:bg-slate-900">
+      <p className={muted}>{label}</p>
+      <p className="mt-0.5 font-semibold tabular-nums text-slate-950 dark:text-white">{money(payload[0].value)}</p>
+    </div>
+  );
+}
+
+function RevenueTrend({ rows, maxValue, value, trend, trendNote }) {
+  const reducedMotion = useReducedMotion();
+  const data = rows.map(item => ({ ...item, revenue: Number(item.revenue || 0) }));
+  const hasData = data.length > 0;
+  const average = hasData ? data.reduce((sum, item) => sum + item.revenue, 0) / data.length : 0;
+  const lastIndex = data.length - 1;
+  const ceiling = hasData ? niceCeiling(Math.max(maxValue, ...data.map(item => item.revenue))) : 1;
+
+  return (
+    <div className="mt-1">
+      <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
+        <div className="flex flex-wrap items-end gap-3">
+          <strong className="text-2xl font-semibold tabular-nums tracking-tight text-slate-950 dark:text-white sm:text-[28px]">{value}</strong>
+          {trendNote && (
+            <span className={`mb-1 inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-semibold ${trendTone(trend)}`}>
+              {trend === 'decreasing' ? <ArrowDownOutlined /> : trend === 'increasing' ? <ArrowUpOutlined /> : null} {trendNote}
+            </span>
+          )}
+        </div>
+        {hasData && (
+          <p className={`mb-1 text-xs ${muted}`}>
+            {data.length}-month avg <span className="font-medium tabular-nums text-slate-700 dark:text-slate-300">{money(average)}</span>
+          </p>
+        )}
       </div>
-      <div className="mt-2 grid" style={{ gridTemplateColumns: `repeat(${rows.length}, minmax(0, 1fr))` }}>
-        {rows.map((item, index) => <div key={item.monthKey} className="min-w-0 text-center">
-          <p className={`truncate text-[10px] ${muted}`} title={money(points[index].value)}>{points[index].value ? money(points[index].value) : '—'}</p>
-          <p className={`mt-1 text-xs ${index === rows.length - 1 ? 'font-semibold text-sky-600 dark:text-sky-300' : muted}`}>{item.label}</p>
-        </div>)}
-      </div>
+
+      {hasData ? (
+        <div
+          className="mt-4 h-48 sm:h-52 [--chart-cursor:#cbd5e1] [--chart-grid:#e2e8f0] [--chart-line:#0284c7] dark:[--chart-cursor:#334155] dark:[--chart-grid:#1e293b] dark:[--chart-line:#38bdf8]"
+          role="img"
+          aria-label={`Monthly sales revenue: ${data.map(row => `${row.label} ${money(row.revenue)}`).join(', ')}`}
+        >
+          <ResponsiveContainer width="100%" height="100%">
+            <AreaChart data={data} margin={{ top: 10, right: 8, bottom: 0, left: 8 }}>
+              <defs>
+                <linearGradient id="dashboard-revenue-fill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="var(--chart-line)" stopOpacity={0.24} />
+                  <stop offset="100%" stopColor="var(--chart-line)" stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid vertical={false} strokeDasharray="3 4" stroke="var(--chart-grid)" />
+              <XAxis dataKey="label" axisLine={false} tickLine={false} interval={0} tick={props => <MonthTick {...props} lastIndex={lastIndex} />} />
+              <YAxis hide domain={[0, ceiling]} />
+              <Tooltip
+                cursor={{ stroke: 'var(--chart-cursor)', strokeWidth: 1 }}
+                content={<RevenueTooltip />}
+              />
+              <Area
+                type="monotone"
+                dataKey="revenue"
+                stroke="var(--chart-line)"
+                strokeWidth={2.25}
+                fill="url(#dashboard-revenue-fill)"
+                isAnimationActive={!reducedMotion}
+                animationDuration={600}
+                dot={props => <RevenueDot {...props} lastIndex={lastIndex} />}
+                activeDot={props => <circle cx={props.cx} cy={props.cy} r={4.5} strokeWidth={2} className="fill-sky-600 stroke-white dark:fill-sky-400 dark:stroke-slate-900" />}
+              />
+            </AreaChart>
+          </ResponsiveContainer>
+        </div>
+      ) : <Empty className="py-10" description="No revenue data for this period" />}
     </div>
   );
 }
@@ -141,10 +247,10 @@ export default function Dashboard() {
     hour: 'numeric', hourCycle: 'h23', timeZone: 'Asia/Colombo',
   }).format(now));
   const greeting = colomboHour < 12
-    ? { text: 'Good morning', emoji: '🌅' }
+    ? { text: 'Good morning', emoji: '🌅', asset: greetingSunrise }
     : colomboHour < 17
-      ? { text: 'Good afternoon', emoji: '☀️' }
-      : { text: 'Good evening', emoji: '🌙' };
+      ? { text: 'Good afternoon', emoji: '☀️', asset: greetingSun }
+      : { text: 'Good evening', emoji: '🌇', asset: greetingSunset };
   const unitsDelta = Number(monthly.soldUnitsMTD || 0) - Number(monthly.lastMonthSamePeriodUnits || 0);
   const unitsDeltaNote = unitsDelta === 0
     ? 'Same as last month'
@@ -153,9 +259,12 @@ export default function Dashboard() {
   return (
     <main className="mx-auto max-w-[1600px] space-y-4 px-4 py-5 sm:px-6 lg:px-8">
       <header className="flex flex-col gap-4 border-b border-slate-200 pb-5 dark:border-slate-800 sm:flex-row sm:items-end sm:justify-between">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-950 dark:text-white sm:text-[28px]">{greeting.text}, {firstName} <span aria-hidden="true">{greeting.emoji}</span></h1>
-          <p className={`mt-1 text-sm ${muted}`}>{dateLabel}</p>
+        <div className="flex min-w-0 items-center gap-3">
+          <GreetingSticker asset={greeting.asset} emoji={greeting.emoji} />
+          <div className="min-w-0">
+            <h1 className="text-2xl font-semibold tracking-tight text-slate-950 dark:text-white sm:text-[28px]">{greeting.text}, {firstName}</h1>
+            <p className={`mt-1 text-sm ${muted}`}>{dateLabel}</p>
+          </div>
         </div>
         <div data-tour="dashboard-quick-actions" className="flex flex-wrap items-center gap-2">
           <Link to="/inventory/add" className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"><PlusOutlined /> Add stock</Link>
@@ -182,8 +291,13 @@ export default function Dashboard() {
               <div><h2 className="font-semibold text-slate-900 dark:text-white">Revenue trend</h2><p className={`mt-1 text-xs ${muted}`}>Monthly sales · last six months</p></div>
               <Link className="text-xs font-medium text-sky-700 hover:text-sky-600 dark:text-sky-300" to="/inventory/report">Full report <ArrowRightOutlined /></Link>
             </div>
-            <div className="mt-4 flex items-end gap-3"><strong className="text-2xl font-semibold text-slate-950 dark:text-white">{money(monthly.revenueMTD)}</strong><span className={`mb-1 rounded-full px-2 py-1 text-[10px] font-medium ${monthly.revenueTrendDirection === 'decreasing' ? 'bg-rose-50 text-rose-700 dark:bg-rose-400/10 dark:text-rose-300' : monthly.revenueTrendDirection === 'increasing' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}`}>{monthly.revenueTrendDirection === 'decreasing' ? <ArrowDownOutlined /> : monthly.revenueTrendDirection === 'increasing' ? <ArrowUpOutlined /> : null} {percent(monthly.revenueTrendPercent)} vs last month</span></div>
-            <RevenueBars rows={revenue} maxValue={maxRevenue} />
+            <RevenueTrend
+              rows={revenue}
+              maxValue={maxRevenue}
+              value={money(monthly.revenueMTD)}
+              trend={monthly.revenueTrendDirection}
+              trendNote={`${percent(monthly.revenueTrendPercent)} vs last month`}
+            />
           </article>
 
           <article data-tour="dashboard-sales-pace" className={`${card} p-4 sm:p-5`}>
