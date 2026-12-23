@@ -25,7 +25,7 @@ import { getInventoryReportAnalytics } from '../services/inventoryService';
 import greetingSunrise from '../assets/lottie/greeting-sunrise.json';
 import greetingSun from '../assets/lottie/greeting-sun.json';
 import greetingSunset from '../assets/lottie/greeting-sunset.json';
-import scooterIcon from '../assets/icons/scooter-user.png';
+import scooterIcon from '../assets/icons/scooter.png';
 
 const money = value => `Rs. ${Number(value || 0).toLocaleString('en-LK', { maximumFractionDigits: 0 })}`;
 const percent = value => `${Math.abs(Number(value || 0) * 100).toFixed(1)}%`;
@@ -102,6 +102,7 @@ function MetricCard({ icon, label, value, note, tone = 'blue', trend, trendValue
     orange: 'text-orange-600 dark:text-orange-400',
     purple: 'text-purple-600 dark:text-purple-400',
     indigo: 'text-indigo-600 dark:text-indigo-400',
+    cyan: 'text-cyan-600 dark:text-cyan-400',
   };
 
   return (
@@ -329,7 +330,7 @@ export default function Dashboard() {
       {!loading && !error && analytics && <>
         <section data-tour="dashboard-metrics" aria-label="Key business metrics" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <MetricCard icon={<MotorcycleIcon />} label="Bikes sold this month" value={monthly.soldUnitsMTD || 0} note={unitsDeltaNote} trend={monthly.unitTrendDirection} trendValue={unitsTrendValue} trendLabel={unitsTrendLabel} tone="purple" />
-          <MetricCard icon={<DollarOutlined />} label="Sales revenue" value={money(monthly.revenueMTD)} note={`${percent(monthly.revenueTrendPercent)} vs last month`} trend={monthly.revenueTrendDirection} trendValue={percent(monthly.revenueTrendPercent)} trendLabel="vs last month" tone="indigo" />
+          <MetricCard icon={<DollarOutlined />} label="Sales revenue" value={money(monthly.revenueMTD)} note={`${percent(monthly.revenueTrendPercent)} vs last month`} trend={monthly.revenueTrendDirection} trendValue={percent(monthly.revenueTrendPercent)} trendLabel="vs last month" tone="cyan" />
           <MetricCard icon={<LineChartOutlined />} label="Projected month-end sales" value={`${Math.round(monthly.projectedMonthEndUnits || 0)} bikes`} note={`Target: ${monthly.targetUnits || 25} bikes`} tone="green" />
           <MetricCard icon={<ClockCircleOutlined />} label="90+ day stock" value={`${analytics.stockPenaltySummary?.totalUnits || 0} bikes`} note={`${analytics.stockPenaltySummary?.totalModels || 0} models · ${money(analytics.stockPenaltySummary?.totalValueAtRisk)} at risk`} tone="orange" />
         </section>
