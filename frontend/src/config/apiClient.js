@@ -16,10 +16,33 @@ class ApiClient {
     this.axiosInstance = axios.create({
       baseURL: this.baseURL,
       timeout: 120000, // Increase timeout to 2 minutes for large responses like PDFs
+      withCredentials: true, // Send the HttpOnly refresh cookie (also when API is on another origin)
       headers: {
         'Content-Type': 'application/json'
       }
     });
+
+    // Always attach the latest access token from storage. This keeps retries
+    // and parallel requests from using a stale token.
+    this.axiosInstance.interceptors.request.use(
+      (config) => {
+        try {
+          const token = localStorage.getItem('accessToken');
+          if (token) {
+            if (config.headers && typeof config.headers.set === 'function') {
+              config.headers.set('Authorization', `Bearer ${token}`);
+            } else {
+              config.headers = config.headers || {};
+              config.headers.Authorization = `Bearer ${token}`;
+            }
+          }
+        } catch (_) {
+          // storage unavailable (private mode) — request proceeds without header
+        }
+        return config;
+      },
+      (error) => Promise.reject(error)
+    );
 
     // Friendly 403 interceptor: redirect users to verification flow when required
     this.axiosInstance.interceptors.response.use(
@@ -72,35 +95,22 @@ class ApiClient {
     // Special handling for PDF endpoints
     if (processedUrl.includes('/pdf')) {
       try {
-        // Always use axios for PDF requests with blob responseType
-        
-        // Get the current authorization token
-        const token = localStorage.getItem('accessToken');
-        
-        // Create a custom instance with extended timeout for PDFs
-        const pdfAxiosInstance = axios.create({
-          baseURL: this.baseURL,
-          timeout: 240000, // 4 minutes timeout for PDFs
-          responseType: 'blob',
-          headers: {
-            'Accept': 'application/pdf',
-            'Authorization': token ? `Bearer ${token}` : undefined
-          }
-        });
-        
         // Add a timestamp to prevent caching
         const timestampedUrl = `${processedUrl}${processedUrl.includes('?') ? '&' : '?'}_t=${Date.now()}`;
-        
-        const response = await pdfAxiosInstance.get(timestampedUrl, {
+
+        // Use the shared axios instance so the request interceptor adds the
+        // latest token and the 401 refresh interceptor can transparently renew
+        // an expired session and retry the download.
+        const response = await this.axiosInstance.get(timestampedUrl, {
           ...config,
           responseType: 'blob',
+          timeout: 240000, // 4 minutes timeout for PDFs
           headers: {
             'Accept': 'application/pdf',
-            'Authorization': token ? `Bearer ${token}` : undefined,
             ...(config.headers || {})
           }
         });
-        
+
         // Verify we got a PDF
         if (response.headers['content-type'] && 
             response.headers['content-type'].includes('application/pdf')) {

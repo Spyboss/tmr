@@ -8,7 +8,9 @@ import {
   createRefreshToken,
   revokeTokens,
   verifyRefreshToken,
-  revokeRefreshToken
+  revokeRefreshToken,
+  expireRefreshTokenSoon,
+  REFRESH_REUSE_GRACE_SECONDS
 } from './jwt.strategy.js';
 import { Types } from 'mongoose';
 import logger from '../utils/logger.js';
@@ -218,6 +220,8 @@ export const login = async (req: Request, res: Response): Promise<void> => {
 
     // Update user's refresh token hash and save
     user.refreshTokenHash = hashToken(refreshToken);
+    user.previousRefreshTokenHash = undefined;
+    user.refreshTokenGraceUntil = undefined;
     await user.save();
 
     // Set refresh token as HttpOnly cookie
@@ -280,13 +284,33 @@ export const refreshAccessToken = async (req: Request, res: Response): Promise<v
     }
 
     // Find the user to validate token
-    const user = await User.findById(userId).select('+refreshTokenHash');
+    const user = await User.findById(userId).select(
+      '+refreshTokenHash +previousRefreshTokenHash +refreshTokenGraceUntil'
+    );
 
     const acceptLegacy = (process.env.LEGACY_REFRESH_ACCEPT ?? 'true').toLowerCase() !== 'false';
-    const matchesNew = user && user.refreshTokenHash === hashToken(refreshToken);
-    const matchesLegacy = user && acceptLegacy && user.refreshTokenHash === hashTokenLegacy(refreshToken);
+    const presentedHash = hashToken(refreshToken);
+    const presentedLegacyHash = hashTokenLegacy(refreshToken);
 
-    if (!user || !user.refreshTokenHash || (!matchesNew && !matchesLegacy)) {
+    const matchesCurrent = Boolean(
+      user && user.refreshTokenHash && (
+        user.refreshTokenHash === presentedHash ||
+        (acceptLegacy && user.refreshTokenHash === presentedLegacyHash)
+      )
+    );
+
+    const graceActive = Boolean(
+      user &&
+      user.previousRefreshTokenHash &&
+      user.refreshTokenGraceUntil &&
+      user.refreshTokenGraceUntil.getTime() > Date.now() &&
+      (
+        user.previousRefreshTokenHash === presentedHash ||
+        (acceptLegacy && user.previousRefreshTokenHash === presentedLegacyHash)
+      )
+    );
+
+    if (!user || !user.refreshTokenHash || (!matchesCurrent && !graceActive)) {
       // Track suspicious refresh token activity
       securityMonitor.trackApiAnomaly(userId, clientIp, 'REFRESH:TOKEN_MISMATCH');
 
@@ -297,16 +321,80 @@ export const refreshAccessToken = async (req: Request, res: Response): Promise<v
       return;
     }
 
+    const currentHash = user.refreshTokenHash;
+
+    // Grace path: a concurrent request/tab presented the token that was just
+    // rotated. Issue a fresh access token but leave the current refresh cookie
+    // untouched (the first rotation already set the new cookie).
+    if (!matchesCurrent && graceActive) {
+      const newAccessToken = await createToken(user._id.toString());
+      res.status(200).json({ accessToken: newAccessToken });
+      return;
+    }
+
     // Generate new tokens
     const newAccessToken = await createToken(user._id.toString());
     const newRefreshToken = createRefreshToken(user._id.toString());
+    const newRefreshHash = hashToken(newRefreshToken);
+    const graceUntil = new Date(Date.now() + REFRESH_REUSE_GRACE_SECONDS * 1000);
 
-    // Revoke the old refresh token
-    await revokeRefreshToken(refreshToken);
+    // Rotate atomically: only succeed if this request still holds the current
+    // token hash. Two tabs refreshing at the same moment can then never
+    // overwrite each other's rotation and leave the browser with a cookie that
+    // no longer matches the user record.
+    let rotated: typeof user | null = null;
+    try {
+      rotated = await User.findOneAndUpdate(
+        { _id: user._id, refreshTokenHash: currentHash },
+        {
+          $set: {
+            previousRefreshTokenHash: currentHash,
+            refreshTokenGraceUntil: graceUntil,
+            refreshTokenHash: newRefreshHash
+          }
+        },
+        { new: true }
+      );
+    } catch (error) {
+      // The unused token was already written to Redis; clean it up best-effort.
+      try { await revokeRefreshToken(newRefreshToken); } catch (_) { /* best effort */ }
+      throw error;
+    }
 
-    // Update refresh token hash
-    user.refreshTokenHash = hashToken(newRefreshToken);
-    await user.save();
+    if (!rotated) {
+      // Another tab/request won the rotation race. Discard our unused token.
+      try { await revokeRefreshToken(newRefreshToken); } catch (_) { /* best effort */ }
+
+      // If a concurrent request rotated the token, answer like the grace path
+      // (the winning response carries the new cookie). If the token was
+      // revoked (e.g. logout) or the user disappeared, reject.
+      const latest = await User.findById(user._id).select(
+        '+refreshTokenHash +previousRefreshTokenHash +refreshTokenGraceUntil'
+      );
+      const concurrentRotation = Boolean(
+        latest &&
+        latest.refreshTokenHash &&
+        latest.previousRefreshTokenHash === currentHash &&
+        latest.refreshTokenGraceUntil &&
+        latest.refreshTokenGraceUntil.getTime() > Date.now()
+      );
+
+      if (!concurrentRotation) {
+        securityMonitor.trackApiAnomaly(userId, clientIp, 'REFRESH:TOKEN_MISMATCH');
+        res.status(401).json({ message: 'Invalid refresh token' });
+        return;
+      }
+
+      res.status(200).json({ accessToken: newAccessToken });
+      return;
+    }
+
+    if (REFRESH_REUSE_GRACE_SECONDS > 0) {
+      // Keep the old token valid briefly for concurrent requests, then let Redis expire it
+      await expireRefreshTokenSoon(refreshToken, REFRESH_REUSE_GRACE_SECONDS + 5);
+    } else {
+      await revokeRefreshToken(refreshToken);
+    }
 
     // Set new refresh token
     res.cookie('refreshToken', newRefreshToken, cookieOptions);
@@ -335,18 +423,29 @@ export const logout = async (req: AuthRequest, res: Response): Promise<void> => 
     const clientIp = req.ip || 'unknown';
 
     if (refreshToken) {
-      // Revoke the refresh token first
-      await revokeRefreshToken(refreshToken);
+      try {
+        // Verify first so we know which user to revoke, then remove the token
+        const userId = await verifyRefreshToken(refreshToken);
 
-      // Verify the token to get user ID
-      const userId = await verifyRefreshToken(refreshToken);
+        try {
+          await revokeRefreshToken(refreshToken);
+        } catch (revokeError) {
+          logger.warn(`Logout: failed to revoke refresh token: ${(revokeError as Error).message}`);
+        }
 
-      if (userId) {
-        // Find and update user
-        await User.findByIdAndUpdate(userId, { $unset: { refreshTokenHash: 1 } });
+        if (userId) {
+          // Find and update user
+          await User.findByIdAndUpdate(userId, {
+            $unset: { refreshTokenHash: 1, previousRefreshTokenHash: 1, refreshTokenGraceUntil: 1 }
+          });
 
-        // Revoke all tokens for this user
-        await revokeTokens(userId);
+          // Revoke all tokens for this user
+          await revokeTokens(userId);
+        }
+      } catch (error) {
+        // A Redis/storage hiccup must not prevent clearing the cookie or
+        // revoking the authenticated user's tokens below.
+        logger.warn(`Logout: failed to process refresh token: ${(error as Error).message}`);
       }
     }
 
@@ -354,8 +453,10 @@ export const logout = async (req: AuthRequest, res: Response): Promise<void> => 
     if (req.user && req.user.id) {
       await revokeTokens(req.user.id);
 
-      // Clear user's refresh token hash
-      await User.findByIdAndUpdate(req.user.id, { $unset: { refreshTokenHash: 1 } });
+      // Clear user's refresh token hashes
+      await User.findByIdAndUpdate(req.user.id, {
+        $unset: { refreshTokenHash: 1, previousRefreshTokenHash: 1, refreshTokenGraceUntil: 1 }
+      });
 
       logger.info(`User logout: ${req.user.id}`);
     }
@@ -364,6 +465,7 @@ export const logout = async (req: AuthRequest, res: Response): Promise<void> => 
     res.clearCookie('refreshToken', {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
+      sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'strict',
       path: '/'
     });
 

@@ -7,6 +7,7 @@ import Navbar from './components/Navbar';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { ThemeProvider, useTheme } from './contexts/ThemeContext'; // Import ThemeProvider and useTheme
 import ProtectedRoute from './components/ProtectedRoute';
+import SessionExpiryModal from './components/SessionExpiryModal';
 import PwaInstallPrompt from './components/PwaInstallPrompt';
 import ShortcutHelp from './components/ShortcutHelp';
 import GlobalShortcuts from './components/GlobalShortcuts';
@@ -195,6 +196,7 @@ const AppContent = () => {
           <p>Made with ❤️ by Uminda <a href="https://uminda.dev" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300">@uhadev</a></p>
         </footer>
         <Toaster position="top-right" />
+        <SessionExpiryModal />
         <PwaInstallPrompt />
         <GlobalShortcuts />
         <ShortcutHelp />

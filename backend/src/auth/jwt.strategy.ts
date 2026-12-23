@@ -35,6 +35,14 @@ const LEGACY_REFRESH_ACCEPT = (process.env.LEGACY_REFRESH_ACCEPT ?? 'true').toLo
 const ACCESS_TOKEN_EXPIRY = process.env.NODE_ENV === 'production' ? '60m' : '60m';
 const REFRESH_TOKEN_EXPIRY_SECONDS = process.env.NODE_ENV === 'production' ? 7 * 24 * 60 * 60 : 30 * 24 * 60 * 60; // 7 days in production, 30 days in development
 
+// Short grace window so a refresh token that was just rotated can still be
+// accepted briefly by concurrent tabs/requests. Reuse after this window is
+// still rejected (and revokes the token).
+export const REFRESH_REUSE_GRACE_SECONDS = Math.max(
+  0,
+  parseInt(process.env.REFRESH_REUSE_GRACE_SECONDS ?? '90', 10) || 0
+);
+
 /**
  * Create a short-lived JWT access token
  * @param userId User ID to include in the token
@@ -105,7 +113,7 @@ export const verifyToken = async (token: string) => {
       throw new Error('Invalid token: missing subject claim');
     }
 
-    // Check if token has been revoked (MongoDB source of truth, Redis cache)
+    // Check if token has been revoked (MongoDB tokenVersion is source of truth)
     const isRevoked = await isTokenRevoked(payload.sub as string, payload.tvn as number | undefined);
     if (isRevoked) {
       // Track revoked token usage attempt
@@ -129,8 +137,8 @@ export const verifyToken = async (token: string) => {
 
 /**
  * Check if a user's token has been revoked.
- * Uses Redis as a fast cache, falls back to MongoDB tokenVersion (source of truth).
- * Fails closed: denies access when neither Redis nor MongoDB is reachable.
+ * Uses MongoDB tokenVersion as the source of truth.
+ * Fails closed: denies access when MongoDB is unreachable.
  *
  * @param userId User ID to check
  * @param tokenVersion Token version from JWT claim (undefined for legacy tokens → treated as 0)
@@ -139,16 +147,9 @@ export const verifyToken = async (token: string) => {
 export const isTokenRevoked = async (userId: string, tokenVersion?: number): Promise<boolean> => {
   const jwtVersion = tokenVersion ?? 0;
 
-  // Redis can confirm revocation (fast path), but can NOT confirm validity
-  try {
-    const redis = getRedisClient();
-    const userRevoked = await redis.get(`revoked:user:${userId}`);
-    if (userRevoked) return true;
-  } catch (error) {
-    logger.warn(`Redis unavailable for revocation check: ${(error as Error).message}`);
-  }
-
-  // Source of truth: MongoDB tokenVersion
+  // Source of truth: MongoDB tokenVersion.
+  // (A Redis "revoked" marker must not override the version check: a new login
+  // issues a token with the current tokenVersion and must be accepted.)
   try {
     const user = await User.findById(userId).select('tokenVersion').lean();
     if (!user) return true;
@@ -161,7 +162,7 @@ export const isTokenRevoked = async (userId: string, tokenVersion?: number): Pro
 
 /**
  * Revoke all tokens for a user.
- * Increments tokenVersion in MongoDB (source of truth) and writes to Redis cache.
+ * Increments tokenVersion in MongoDB (source of truth).
  *
  * @param userId User ID to revoke tokens for
  */
@@ -178,14 +179,6 @@ export const revokeTokens = async (userId: string): Promise<void> => {
   }
 
   logger.info(`Token version incremented for user ${userId}`);
-
-  // Best-effort Redis cache update (non-fatal if it fails)
-  try {
-    const redis = getRedisClient();
-    await redis.set(`revoked:user:${userId}`, Date.now().toString(), 'EX', 86400);
-  } catch (error) {
-    logger.warn(`Redis cache write failed during token revocation for ${userId}: ${(error as Error).message}`);
-  }
 };
 
 /**
@@ -213,7 +206,9 @@ export const verifyRefreshToken = async (refreshToken: string): Promise<string |
     return userId;
   } catch (error) {
     logger.error(`Refresh token verification error: ${(error as Error).message}`);
-    return null;
+    // Rethrow so callers can distinguish a storage outage (5xx) from an
+    // invalid token (401); a transient outage must not look like a logout.
+    throw error;
   }
 };
 
@@ -231,5 +226,24 @@ export const revokeRefreshToken = async (refreshToken: string): Promise<void> =>
   } catch (error) {
     logger.error(`Refresh token revocation error: ${(error as Error).message}`);
     throw new Error('Failed to revoke refresh token');
+  }
+};
+
+/**
+ * Keep a rotated refresh token in Redis for a short grace period so that
+ * concurrent requests carrying the same (just-rotated) cookie do not look
+ * like token reuse. After the grace period Redis expires the key.
+ * @param refreshToken Previously issued refresh token
+ * @param seconds Grace window in seconds
+ */
+export const expireRefreshTokenSoon = async (refreshToken: string, seconds: number): Promise<void> => {
+  if (seconds <= 0) return;
+  try {
+    const redis = getRedisClient();
+    const hashedKey = `refresh:${saltedHash(refreshToken)}`;
+    await redis.expire(hashedKey, seconds);
+    await redis.expire(`refresh:${refreshToken}`, seconds);
+  } catch (error) {
+    logger.warn(`Failed to set refresh token grace expiry: ${(error as Error).message}`);
   }
 };

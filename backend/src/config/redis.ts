@@ -23,7 +23,13 @@ class RedisMock {
     setTimeout(() => this.store.delete(key), seconds * 1000);
     return 'OK';
   }
-  
+
+  async expire(key: string, seconds: number) {
+    if (!this.store.has(key)) return 0;
+    setTimeout(() => this.store.delete(key), seconds * 1000);
+    return 1;
+  }
+
   async del(key: string) {
     this.store.delete(key);
     return 1;

@@ -17,6 +17,8 @@ export interface IUser extends Document {
   phoneNumber?: string; // Added field for user's phone number
   refreshToken?: string;
   refreshTokenHash?: string; // Added field for token hash
+  previousRefreshTokenHash?: string; // Previous rotated token hash (short grace window)
+  refreshTokenGraceUntil?: Date; // End of the grace window for the previous token
   lastLogin?: Date;
   deletedAt?: Date; // New field to track account deletion
   tokenVersion: number; // Incremented on logout/password-change to revoke all JWTs
@@ -71,6 +73,14 @@ const UserSchema = new Schema<IUser>({
     type: String,
     select: false
   },
+  previousRefreshTokenHash: {
+    type: String,
+    select: false
+  },
+  refreshTokenGraceUntil: {
+    type: Date,
+    select: false
+  },
   lastLogin: {
     type: Date
   },
@@ -98,6 +108,8 @@ const UserSchema = new Schema<IUser>({
       delete ret.password;
       delete ret.refreshToken;
       delete ret.refreshTokenHash;
+      delete ret.previousRefreshTokenHash;
+      delete ret.refreshTokenGraceUntil;
       return ret;
     }
   }
