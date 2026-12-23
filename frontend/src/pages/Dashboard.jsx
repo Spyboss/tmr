@@ -29,9 +29,31 @@ import scooterIcon from '../assets/icons/scooter.png';
 import firstPlaceRibbon from '../assets/icons/first-place-ribbon.png';
 import secondPlaceRibbon from '../assets/icons/second-place-ribbon.png';
 import thirdPlaceRibbon from '../assets/icons/third-place-ribbon.png';
+import metricBikes from '../assets/icons/metric-bikes.png';
+import metricRevenue from '../assets/icons/metric-revenue.png';
+import metricAnalytics from '../assets/icons/metric-analytics.png';
+import metricStock from '../assets/icons/metric-stock.png';
 import { getBikeModelImage } from '../utils/bikeImages';
 
 const podiumRankIcons = { 1: firstPlaceRibbon, 2: secondPlaceRibbon, 3: thirdPlaceRibbon };
+
+function MetricWatermarkIcon({ src, className = 'block h-20 w-20 bg-current' }) {
+  return (
+    <span
+      className={className}
+      style={{
+        maskImage: `url(${src})`,
+        WebkitMaskImage: `url(${src})`,
+        maskRepeat: 'no-repeat',
+        WebkitMaskRepeat: 'no-repeat',
+        maskPosition: 'center',
+        WebkitMaskPosition: 'center',
+        maskSize: 'contain',
+        WebkitMaskSize: 'contain',
+      }}
+    />
+  );
+}
 
 const money = value => `Rs. ${Number(value || 0).toLocaleString('en-LK', { maximumFractionDigits: 0 })}`;
 const percent = value => `${Math.abs(Number(value || 0) * 100).toFixed(1)}%`;
@@ -118,16 +140,16 @@ function MetricCard({ icon, label, value, note, noteClassName, tone = 'blue', tr
     fuchsia: 'bg-fuchsia-100 text-fuchsia-600 dark:bg-fuchsia-400/15 dark:text-fuchsia-400',
   };
   const surfaces = {
-    fuchsia: 'border-fuchsia-200/70 bg-gradient-to-br from-fuchsia-50 via-white to-fuchsia-100/50 dark:border-fuchsia-400/20 dark:from-fuchsia-500/[0.12] dark:via-slate-900/80 dark:to-slate-900/80',
-    green: 'border-green-200/70 bg-gradient-to-br from-green-50 via-white to-green-100/50 dark:border-green-400/20 dark:from-green-500/[0.12] dark:via-slate-900/80 dark:to-slate-900/80',
-    indigo: 'border-indigo-200/70 bg-gradient-to-br from-indigo-50 via-white to-indigo-100/50 dark:border-indigo-400/20 dark:from-indigo-500/[0.12] dark:via-slate-900/80 dark:to-slate-900/80',
-    orange: 'border-orange-200/70 bg-gradient-to-br from-orange-50 via-white to-orange-100/50 dark:border-orange-400/20 dark:from-orange-500/[0.12] dark:via-slate-900/80 dark:to-slate-900/80',
+    fuchsia: 'border-fuchsia-200/70 bg-fuchsia-50/70 dark:border-fuchsia-400/20 dark:bg-fuchsia-500/[0.08]',
+    green: 'border-green-200/70 bg-green-50/70 dark:border-green-400/20 dark:bg-green-500/[0.08]',
+    indigo: 'border-indigo-200/70 bg-indigo-50/70 dark:border-indigo-400/20 dark:bg-indigo-500/[0.08]',
+    orange: 'border-orange-200/70 bg-orange-50/70 dark:border-orange-400/20 dark:bg-orange-500/[0.08]',
   };
 
   return (
     <article className={`relative overflow-hidden rounded-xl border shadow-sm ${surfaces[tone] || card} p-4`}>
       {watermark && (
-        <span aria-hidden="true" className={`pointer-events-none absolute -bottom-3 -right-1 z-0 leading-none opacity-[0.08] dark:opacity-[0.12] ${tones[tone]}`}>
+        <span aria-hidden="true" className={`pointer-events-none absolute bottom-2 right-2 z-0 leading-none opacity-[0.12] dark:opacity-[0.18] ${tones[tone]}`}>
           {watermark}
         </span>
       )}
@@ -357,10 +379,10 @@ export default function Dashboard() {
 
       {!loading && !error && analytics && <>
         <section data-tour="dashboard-metrics" aria-label="Key business metrics" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <MetricCard icon={<MotorcycleIcon className="h-5 w-5" />} watermark={<MotorcycleIcon className="h-20 w-20" />} label="Bikes sold this month" value={monthly.soldUnitsMTD || 0} note={unitsDeltaNote} trend={monthly.unitTrendDirection} trendValue={unitsTrendValue} trendLabel={unitsTrendLabel} tone="fuchsia" />
-          <MetricCard icon={<DollarOutlined />} watermark={<DollarOutlined className="text-[78px]" />} label="Sales revenue" value={money(monthly.revenueMTD)} note={`${percent(monthly.revenueTrendPercent)} vs last month`} trend={monthly.revenueTrendDirection} trendValue={percent(monthly.revenueTrendPercent)} trendLabel="vs last month" tone="green" />
-          <MetricCard icon={<LineChartOutlined />} watermark={<LineChartOutlined className="text-[78px]" />} label="Projected month-end sales" value={`${Math.round(monthly.projectedMonthEndUnits || 0)} bikes`} note={`Target: ${monthly.targetUnits || 25} bikes`} tone="indigo" />
-          <MetricCard icon={<ClockCircleOutlined />} watermark={<ClockCircleOutlined className="text-[78px]" />} label="90+ day stock" value={`${analytics.stockPenaltySummary?.totalUnits || 0} bikes`} note={`${analytics.stockPenaltySummary?.totalModels || 0} models &middot; ${money(analytics.stockPenaltySummary?.totalValueAtRisk)} at risk`} noteClassName="text-red-700 dark:text-red-300" tone="orange" />
+          <MetricCard icon={<MotorcycleIcon className="h-5 w-5" />} watermark={<img src={metricBikes} alt="" className="h-20 w-20 object-contain" />} label="Bikes sold this month" value={monthly.soldUnitsMTD || 0} note={unitsDeltaNote} trend={monthly.unitTrendDirection} trendValue={unitsTrendValue} trendLabel={unitsTrendLabel} tone="fuchsia" />
+          <MetricCard icon={<DollarOutlined />} watermark={<img src={metricRevenue} alt="" className="h-20 w-20 object-contain" />} label="Sales revenue" value={money(monthly.revenueMTD)} note={`${percent(monthly.revenueTrendPercent)} vs last month`} trend={monthly.revenueTrendDirection} trendValue={percent(monthly.revenueTrendPercent)} trendLabel="vs last month" tone="green" />
+          <MetricCard icon={<LineChartOutlined />} watermark={<MetricWatermarkIcon src={metricAnalytics} />} label="Projected month-end sales" value={`${Math.round(monthly.projectedMonthEndUnits || 0)} bikes`} note={`Target: ${monthly.targetUnits || 25} bikes`} tone="indigo" />
+          <MetricCard icon={<ClockCircleOutlined />} watermark={<img src={metricStock} alt="" className="h-20 w-20 object-contain" />} label="90+ day stock" value={`${analytics.stockPenaltySummary?.totalUnits || 0} bikes`} note={`${analytics.stockPenaltySummary?.totalModels || 0} models &middot; ${money(analytics.stockPenaltySummary?.totalValueAtRisk)} at risk`} noteClassName="text-red-700 dark:text-red-300" tone="orange" />
         </section>
 
         <section className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.45fr)_minmax(300px,1fr)]">
