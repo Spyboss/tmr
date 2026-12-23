@@ -140,16 +140,23 @@ function MetricCard({ icon, label, value, note, noteClassName, tone = 'blue', tr
     fuchsia: 'bg-fuchsia-100 text-fuchsia-600 dark:bg-fuchsia-400/15 dark:text-fuchsia-400',
   };
   const surfaces = {
-    fuchsia: 'border-fuchsia-200/70 bg-fuchsia-50/70 dark:border-fuchsia-400/20 dark:bg-fuchsia-500/[0.08]',
-    green: 'border-green-200/70 bg-green-50/70 dark:border-green-400/20 dark:bg-green-500/[0.08]',
-    indigo: 'border-indigo-200/70 bg-indigo-50/70 dark:border-indigo-400/20 dark:bg-indigo-500/[0.08]',
-    orange: 'border-orange-200/70 bg-orange-50/70 dark:border-orange-400/20 dark:bg-orange-500/[0.08]',
+    fuchsia: 'border-fuchsia-200/70 bg-gradient-to-br from-white via-fuchsia-50/40 to-fuchsia-100/80 dark:border-fuchsia-400/20 dark:from-slate-900/80 dark:via-slate-900/80 dark:to-fuchsia-500/[0.14]',
+    green: 'border-green-200/70 bg-gradient-to-br from-white via-green-50/40 to-green-100/80 dark:border-green-400/20 dark:from-slate-900/80 dark:via-slate-900/80 dark:to-green-500/[0.14]',
+    indigo: 'border-indigo-200/70 bg-gradient-to-br from-white via-indigo-50/40 to-indigo-100/80 dark:border-indigo-400/20 dark:from-slate-900/80 dark:via-slate-900/80 dark:to-indigo-500/[0.14]',
+    orange: 'border-orange-200/70 bg-gradient-to-br from-white via-orange-50/40 to-orange-100/80 dark:border-orange-400/20 dark:from-slate-900/80 dark:via-slate-900/80 dark:to-orange-500/[0.14]',
   };
 
   return (
     <article className={`relative overflow-hidden rounded-xl border shadow-sm ${surfaces[tone] || card} p-4`}>
       {watermark && (
-        <span aria-hidden="true" className={`pointer-events-none absolute bottom-2 right-2 z-0 leading-none opacity-[0.12] dark:opacity-[0.18] ${tones[tone]}`}>
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none absolute bottom-2 right-2 z-0 leading-none opacity-[0.18] dark:opacity-[0.24] ${tones[tone]}`}
+          style={{
+            maskImage: 'linear-gradient(to top left, rgba(0,0,0,1) 0%, rgba(0,0,0,0.9) 30%, rgba(0,0,0,0.5) 58%, rgba(0,0,0,0.15) 82%, transparent 100%)',
+            WebkitMaskImage: 'linear-gradient(to top left, rgba(0,0,0,1) 0%, rgba(0,0,0,0.9) 30%, rgba(0,0,0,0.5) 58%, rgba(0,0,0,0.15) 82%, transparent 100%)',
+          }}
+        >
           {watermark}
         </span>
       )}
