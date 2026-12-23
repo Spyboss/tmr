@@ -26,6 +26,12 @@ import greetingSunrise from '../assets/lottie/greeting-sunrise.json';
 import greetingSun from '../assets/lottie/greeting-sun.json';
 import greetingSunset from '../assets/lottie/greeting-sunset.json';
 import scooterIcon from '../assets/icons/scooter.png';
+import firstPlaceRibbon from '../assets/icons/first-place-ribbon.png';
+import secondPlaceRibbon from '../assets/icons/second-place-ribbon.png';
+import thirdPlaceRibbon from '../assets/icons/third-place-ribbon.png';
+import { getBikeModelImage } from '../utils/bikeImages';
+
+const podiumRankIcons = { 1: firstPlaceRibbon, 2: secondPlaceRibbon, 3: thirdPlaceRibbon };
 
 const money = value => `Rs. ${Number(value || 0).toLocaleString('en-LK', { maximumFractionDigits: 0 })}`;
 const percent = value => `${Math.abs(Number(value || 0) * 100).toFixed(1)}%`;
@@ -77,10 +83,10 @@ function GreetingSticker({ asset, emoji }) {
   );
 }
 
-function MotorcycleIcon() {
+function MotorcycleIcon({ className = 'h-6 w-6' }) {
   return (
     <span
-      className="block h-6 w-6 bg-current"
+      className={`block ${className} bg-current`}
       style={{
         maskImage: `url(${scooterIcon})`,
         WebkitMaskImage: `url(${scooterIcon})`,
@@ -96,7 +102,7 @@ function MotorcycleIcon() {
   );
 }
 
-function MetricCard({ icon, label, value, note, tone = 'blue', trend, trendValue, trendLabel }) {
+function MetricCard({ icon, label, value, note, noteClassName, tone = 'blue', trend, trendValue, trendLabel, watermark }) {
   const tones = {
     green: 'text-green-600 dark:text-green-400',
     orange: 'text-orange-600 dark:text-orange-400',
@@ -104,25 +110,45 @@ function MetricCard({ icon, label, value, note, tone = 'blue', trend, trendValue
     indigo: 'text-indigo-600 dark:text-indigo-400',
     fuchsia: 'text-fuchsia-600 dark:text-fuchsia-400',
   };
+  const badges = {
+    green: 'bg-green-100 text-green-600 dark:bg-green-400/15 dark:text-green-400',
+    orange: 'bg-orange-100 text-orange-600 dark:bg-orange-400/15 dark:text-orange-400',
+    purple: 'bg-purple-100 text-purple-600 dark:bg-purple-400/15 dark:text-purple-400',
+    indigo: 'bg-indigo-100 text-indigo-600 dark:bg-indigo-400/15 dark:text-indigo-400',
+    fuchsia: 'bg-fuchsia-100 text-fuchsia-600 dark:bg-fuchsia-400/15 dark:text-fuchsia-400',
+  };
+  const surfaces = {
+    fuchsia: 'border-fuchsia-200/70 bg-gradient-to-br from-fuchsia-50 via-white to-fuchsia-100/50 dark:border-fuchsia-400/20 dark:from-fuchsia-500/[0.12] dark:via-slate-900/80 dark:to-slate-900/80',
+    green: 'border-green-200/70 bg-gradient-to-br from-green-50 via-white to-green-100/50 dark:border-green-400/20 dark:from-green-500/[0.12] dark:via-slate-900/80 dark:to-slate-900/80',
+    indigo: 'border-indigo-200/70 bg-gradient-to-br from-indigo-50 via-white to-indigo-100/50 dark:border-indigo-400/20 dark:from-indigo-500/[0.12] dark:via-slate-900/80 dark:to-slate-900/80',
+    orange: 'border-orange-200/70 bg-gradient-to-br from-orange-50 via-white to-orange-100/50 dark:border-orange-400/20 dark:from-orange-500/[0.12] dark:via-slate-900/80 dark:to-slate-900/80',
+  };
 
   return (
-    <article className={`${card} p-4`}>
-      <div className="flex items-start justify-between gap-3">
-        <p className={`text-sm font-medium ${muted}`}>{label}</p>
-        <span className={`shrink-0 text-2xl ${tones[tone]}`} aria-hidden="true">{icon}</span>
+    <article className={`relative overflow-hidden rounded-xl border shadow-sm ${surfaces[tone] || card} p-4`}>
+      {watermark && (
+        <span aria-hidden="true" className={`pointer-events-none absolute -bottom-3 -right-1 z-0 leading-none opacity-[0.08] dark:opacity-[0.12] ${tones[tone]}`}>
+          {watermark}
+        </span>
+      )}
+      <div className="relative z-10 flex items-start gap-3">
+        <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full text-xl ${badges[tone] || badges.purple}`} aria-hidden="true">{icon}</span>
+        <div className="min-w-0 flex-1">
+          <p className={`text-sm font-medium ${muted}`}>{label}</p>
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1.5">
+            <p className="text-xl font-semibold tracking-tight text-slate-950 dark:text-white sm:text-2xl">{value}</p>
+            {trend && trendValue && (
+              <TrendBadge
+                trend={trend}
+                value={trendValue}
+                label={trendLabel}
+                srLabel={`${label}: ${value}, ${trendValue} ${trendLabel || ''}`.trim()}
+              />
+            )}
+          </div>
+          {!trend && <p className={`mt-1.5 text-xs ${noteClassName || muted}`}>{note}</p>}
+        </div>
       </div>
-      <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5">
-        <p className="text-xl font-semibold tracking-tight text-slate-950 dark:text-white sm:text-2xl">{value}</p>
-        {trend && trendValue && (
-          <TrendBadge
-            trend={trend}
-            value={trendValue}
-            label={trendLabel}
-            srLabel={`${label}: ${value}, ${trendValue} ${trendLabel || ''}`.trim()}
-          />
-        )}
-      </div>
-      {!trend && <p className={`mt-2 text-xs ${muted}`}>{note}</p>}
     </article>
   );
 }
@@ -282,7 +308,9 @@ export default function Dashboard() {
       .slice(0, 5),
     [modelRows, monthKey]
   );
-  const maxModelSales = Math.max(1, ...currentModels.map(row => row.sold));
+  const podiumTop = currentModels.slice(0, 3).map((row, index) => ({ row, rank: index + 1 }));
+  const podiumArrangement = podiumTop.length === 3 ? [podiumTop[1], podiumTop[0], podiumTop[2]] : podiumTop;
+  const podiumRest = currentModels.slice(3, 5).map((row, index) => ({ row, rank: index + 4 }));
   const maxRevenue = Math.max(1, ...revenue.map(row => Number(row.revenue || 0)));
   const target = Math.max(1, Number(monthly.targetUnits || 25));
   const progress = Math.min(100, Math.max(0, Number(monthly.soldUnitsMTD || 0) / target * 100));
@@ -329,10 +357,10 @@ export default function Dashboard() {
 
       {!loading && !error && analytics && <>
         <section data-tour="dashboard-metrics" aria-label="Key business metrics" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <MetricCard icon={<MotorcycleIcon />} label="Bikes sold this month" value={monthly.soldUnitsMTD || 0} note={unitsDeltaNote} trend={monthly.unitTrendDirection} trendValue={unitsTrendValue} trendLabel={unitsTrendLabel} tone="fuchsia" />
-          <MetricCard icon={<DollarOutlined />} label="Sales revenue" value={money(monthly.revenueMTD)} note={`${percent(monthly.revenueTrendPercent)} vs last month`} trend={monthly.revenueTrendDirection} trendValue={percent(monthly.revenueTrendPercent)} trendLabel="vs last month" tone="green" />
-          <MetricCard icon={<LineChartOutlined />} label="Projected month-end sales" value={`${Math.round(monthly.projectedMonthEndUnits || 0)} bikes`} note={`Target: ${monthly.targetUnits || 25} bikes`} tone="indigo" />
-          <MetricCard icon={<ClockCircleOutlined />} label="90+ day stock" value={`${analytics.stockPenaltySummary?.totalUnits || 0} bikes`} note={`${analytics.stockPenaltySummary?.totalModels || 0} models · ${money(analytics.stockPenaltySummary?.totalValueAtRisk)} at risk`} tone="orange" />
+          <MetricCard icon={<MotorcycleIcon className="h-5 w-5" />} watermark={<MotorcycleIcon className="h-20 w-20" />} label="Bikes sold this month" value={monthly.soldUnitsMTD || 0} note={unitsDeltaNote} trend={monthly.unitTrendDirection} trendValue={unitsTrendValue} trendLabel={unitsTrendLabel} tone="fuchsia" />
+          <MetricCard icon={<DollarOutlined />} watermark={<DollarOutlined className="text-[78px]" />} label="Sales revenue" value={money(monthly.revenueMTD)} note={`${percent(monthly.revenueTrendPercent)} vs last month`} trend={monthly.revenueTrendDirection} trendValue={percent(monthly.revenueTrendPercent)} trendLabel="vs last month" tone="green" />
+          <MetricCard icon={<LineChartOutlined />} watermark={<LineChartOutlined className="text-[78px]" />} label="Projected month-end sales" value={`${Math.round(monthly.projectedMonthEndUnits || 0)} bikes`} note={`Target: ${monthly.targetUnits || 25} bikes`} tone="indigo" />
+          <MetricCard icon={<ClockCircleOutlined />} watermark={<ClockCircleOutlined className="text-[78px]" />} label="90+ day stock" value={`${analytics.stockPenaltySummary?.totalUnits || 0} bikes`} note={`${analytics.stockPenaltySummary?.totalModels || 0} models &middot; ${money(analytics.stockPenaltySummary?.totalValueAtRisk)} at risk`} noteClassName="text-red-700 dark:text-red-300" tone="orange" />
         </section>
 
         <section className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.45fr)_minmax(300px,1fr)]">
@@ -366,21 +394,51 @@ export default function Dashboard() {
         <section className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           <article data-tour="dashboard-models" className={`${card} p-4 sm:p-5`}>
             <div className="mb-5 flex items-start justify-between gap-3"><div><h2 className="font-semibold text-slate-900 dark:text-white">Top-selling models</h2><p className={`mt-1 text-xs ${muted}`}>Units sold this month</p></div><Link to="/inventory/report" className="text-xs font-medium text-sky-700 dark:text-sky-300">View report <ArrowRightOutlined /></Link></div>
-            {currentModels.length ? <div className="space-y-4">{currentModels.map((row, index) => <div key={row.modelId || row.modelName}>
-              <div className="mb-1.5 flex justify-between gap-3 text-xs"><span className="min-w-0 truncate text-slate-700 dark:text-slate-300"><span className="mr-2 text-slate-400">0{index + 1}</span>{row.modelName}</span><strong className="shrink-0 text-slate-900 dark:text-slate-100">{row.sold} sold</strong></div>
-              <div className="h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"><div className="h-full rounded-full bg-gradient-to-r from-sky-600 to-cyan-400 dark:from-sky-500 dark:to-cyan-300" style={{ width: `${row.sold / maxModelSales * 100}%` }} /></div>
-            </div>)}</div> : <Empty description="No bike sales recorded this month" />}
+            {currentModels.length ? <>
+              <div className="grid grid-cols-3 items-end gap-2 sm:gap-3">{podiumArrangement.map(({ row, rank }) => {
+                const image = getBikeModelImage(row.modelName);
+                const isFirst = rank === 1;
+                const tone = isFirst
+                  ? { card: 'border-amber-300/80 bg-amber-50/70 shadow-sm dark:border-amber-400/30 dark:bg-amber-400/[0.07]', sold: 'text-amber-700 dark:text-amber-300' }
+                  : rank === 2
+                    ? { card: 'border-slate-300 bg-slate-100/80 dark:border-slate-400/40 dark:bg-slate-400/10', sold: 'text-slate-600 dark:text-slate-300' }
+                    : { card: 'border-orange-300/80 bg-orange-50/70 dark:border-orange-400/30 dark:bg-orange-400/[0.08]', sold: 'text-orange-800 dark:text-orange-300' };
+                const rankIcon = podiumRankIcons[rank];
+                return <div key={row.modelId || row.modelName} className={`relative flex min-w-0 flex-col items-center rounded-xl border px-2 pb-3 text-center ${tone.card} ${isFirst ? 'pt-6' : 'pt-4'}`}>
+                  {isFirst && <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-950 shadow-sm">Top seller</span>}
+                  {rankIcon && <img src={rankIcon} alt={`Rank ${rank}`} className="absolute -left-2 -top-3 h-9 w-9 drop-shadow-sm" />}
+                  {image
+                    ? <img src={image} alt="" loading="lazy" className={`w-full object-contain drop-shadow-md dark:drop-shadow-[0_10px_12px_rgba(0,0,0,0.45)] ${isFirst ? 'h-28' : 'h-24'}`} />
+                    : <span className={`grid w-full place-items-center rounded-lg bg-slate-100/70 text-slate-400 ring-1 ring-slate-200/80 dark:bg-slate-800/60 dark:text-slate-500 dark:ring-slate-700 ${isFirst ? 'h-28' : 'h-24'}`}><MotorcycleIcon /></span>}
+                  <p className="mt-2 w-full truncate text-xs font-semibold text-slate-900 dark:text-slate-100">{row.modelName}</p>
+                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400"><strong className={`text-base font-semibold tabular-nums ${tone.sold}`}>{row.sold}</strong> sold</p>
+                </div>;
+              })}</div>
+              {podiumRest.length > 0 && <div className="mt-4 space-y-2">{podiumRest.map(({ row, rank }) => {
+                const image = getBikeModelImage(row.modelName);
+                return <div key={row.modelId || row.modelName} className="flex items-center gap-2.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 dark:border-slate-800 dark:bg-slate-900/40">
+                  <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full border border-slate-200 bg-slate-50 text-[10px] font-bold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">{rank}</span>
+                  {image
+                    ? <img src={image} alt="" loading="lazy" className="h-12 w-16 shrink-0 object-contain drop-shadow-sm" />
+                    : <span className="grid h-12 w-16 shrink-0 place-items-center rounded-md bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500"><MotorcycleIcon /></span>}
+                  <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
+                    <p className="truncate text-xs font-semibold text-slate-900 dark:text-slate-100">{row.modelName}</p>
+                    <p className="shrink-0 text-[11px] text-slate-500 dark:text-slate-400"><strong className="text-xs font-semibold tabular-nums text-slate-900 dark:text-slate-100">{row.sold}</strong> sold</p>
+                  </div>
+                </div>;
+              })}</div>}
+            </> : <Empty description="No bike sales recorded this month" />}
           </article>
 
           <article data-tour="dashboard-stock-alerts" className={`${card} p-4 sm:p-5`}>
-            <div className="mb-5 flex items-start justify-between gap-3"><div><h2 className="font-semibold text-slate-900 dark:text-white">Stock needing attention</h2><p className={`mt-1 text-xs ${muted}`}>Available bikes held for 90 days or more</p></div><WarningOutlined aria-hidden="true" className="text-2xl text-red-600 dark:text-red-400" /></div>
+            <div className="mb-5 flex items-start justify-between gap-3"><div><h2 className="font-semibold text-slate-900 dark:text-white">Stock needing attention</h2><p className={`mt-1 text-xs ${muted}`}>Available bikes held for 90 days or more</p></div><WarningOutlined aria-hidden="true" className="text-2xl text-red-700 dark:text-red-600" /></div>
             {alerts.length ? <>
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 dark:border-red-400/25 dark:bg-red-500/10">
-                <span className="inline-flex items-center gap-2 text-xs font-semibold text-red-900 dark:text-red-200">
-                  <WarningOutlined aria-hidden="true" className="text-red-600 dark:text-red-400" />
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border border-red-300 bg-red-100 px-3 py-2.5 dark:border-red-400/40 dark:bg-red-500/20">
+                <span className="inline-flex items-center gap-2 text-xs font-semibold text-red-900 dark:text-red-100">
+                  <WarningOutlined aria-hidden="true" className="text-red-700 dark:text-red-300" />
                   {stockTotalUnits} bikes need attention
                 </span>
-                <span className="text-xs font-medium text-red-800 dark:text-red-200">
+                <span className="text-xs font-medium text-red-700 dark:text-red-300">
                   {stockTotalModels} models &middot; {money(stockTotalValueAtRisk)} at risk
                 </span>
               </div>
