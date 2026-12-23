@@ -33,7 +33,7 @@ const trendTone = trend => trend === 'increasing'
   ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-400/25 dark:text-emerald-200'
   : trend === 'decreasing'
     ? 'bg-rose-100 text-rose-800 dark:bg-rose-400/25 dark:text-rose-200'
-    : 'bg-amber-100 text-amber-800 dark:bg-amber-400/25 dark:text-amber-200';
+    : 'bg-slate-100 text-slate-700 dark:bg-slate-700/80 dark:text-slate-200';
 
 function TrendBadge({ trend, value, label, srLabel }) {
   const icon = trend === 'increasing' ? <ArrowUpOutlined /> : trend === 'decreasing' ? <ArrowDownOutlined /> : null;
@@ -113,13 +113,13 @@ function niceCeiling(value) {
 
 function MonthTick({ x, y, payload, index, lastIndex }) {
   const tickIndex = index ?? payload.index;
-  const isLast = tickIndex === lastIndex;
+  const textAnchor = tickIndex === 0 ? 'start' : tickIndex === lastIndex ? 'end' : 'middle';
   return (
     <text
       x={x}
       y={y + 12}
-      textAnchor="middle"
-      className={isLast
+      textAnchor={textAnchor}
+      className={tickIndex === lastIndex
         ? 'fill-sky-700 text-[11px] font-semibold dark:fill-sky-300'
         : 'fill-slate-500 text-[11px] dark:fill-slate-400'}
     >
