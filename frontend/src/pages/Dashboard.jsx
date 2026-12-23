@@ -15,10 +15,14 @@ import {
   WarningOutlined,
 } from '@ant-design/icons';
 import { Link } from 'react-router-dom';
+import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { LottieLight } from 'lottie-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useAutoTour, useTour } from '../contexts/TourContext';
 import { getInventoryReportAnalytics } from '../services/inventoryService';
-import GreetingSticker from '../components/GreetingSticker';
+import greetingSunrise from '../assets/lottie/greeting-sunrise.json';
+import greetingSun from '../assets/lottie/greeting-sun.json';
+import greetingSunset from '../assets/lottie/greeting-sunset.json';
 
 const money = value => `Rs. ${Number(value || 0).toLocaleString('en-LK', { maximumFractionDigits: 0 })}`;
 const percent = value => `${Math.abs(Number(value || 0) * 100).toFixed(1)}%`;
@@ -29,19 +33,48 @@ const trendTone = trend => trend === 'increasing'
   ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-400/25 dark:text-emerald-200'
   : trend === 'decreasing'
     ? 'bg-rose-100 text-rose-800 dark:bg-rose-400/25 dark:text-rose-200'
-    : 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200';
+    : 'bg-amber-100 text-amber-800 dark:bg-amber-400/25 dark:text-amber-200';
 
-function TrendBadge({ direction, children }) {
-  if (!children) return null;
+function TrendBadge({ trend, value, label, srLabel }) {
+  const icon = trend === 'increasing' ? <ArrowUpOutlined /> : trend === 'decreasing' ? <ArrowDownOutlined /> : null;
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${trendTone(direction)}`}>
-      {direction === 'decreasing' ? <ArrowDownOutlined /> : direction === 'increasing' ? <ArrowUpOutlined /> : null}
-      {children}
+    <span role="img" aria-label={srLabel} className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+      <span className={`inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-xs font-medium leading-4 ${trendTone(trend)}`}>
+        {icon}
+        {value}
+      </span>
+      {label && <span className={`text-xs ${muted}`}>{label}</span>}
     </span>
   );
 }
 
-function MetricCard({ icon, label, value, note, tone = 'blue', trend }) {
+function useReducedMotion() {
+  const [reduced, setReduced] = useState(() => (
+    typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+  ));
+  useEffect(() => {
+    const media = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    if (!media) return undefined;
+    const onChange = event => setReduced(event.matches);
+    media.addEventListener('change', onChange);
+    return () => media.removeEventListener('change', onChange);
+  }, []);
+  return reduced;
+}
+
+function GreetingSticker({ asset, emoji }) {
+  const reduced = useReducedMotion();
+  if (reduced) {
+    return <span aria-hidden="true" className="grid h-11 w-11 shrink-0 place-items-center text-3xl sm:h-12 sm:w-12">{emoji}</span>;
+  }
+  return (
+    <span aria-hidden="true" className="grid h-11 w-11 shrink-0 place-items-center sm:h-12 sm:w-12">
+      <LottieLight src={asset} loop autoplay className="h-full w-full" />
+    </span>
+  );
+}
+
+function MetricCard({ icon, label, value, note, tone = 'blue', trend, trendValue, trendLabel }) {
   const tones = {
     green: 'bg-green-50 text-green-700 dark:bg-green-400/10 dark:text-green-300',
     orange: 'bg-orange-50 text-orange-700 dark:bg-orange-400/10 dark:text-orange-300',
@@ -55,79 +88,134 @@ function MetricCard({ icon, label, value, note, tone = 'blue', trend }) {
         <p className={`text-sm font-medium ${muted}`}>{label}</p>
          <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg text-base ${tones[tone]}`}>{icon}</span>
       </div>
-      <div className="mt-3 flex flex-wrap items-end justify-between gap-2">
+      <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5">
         <p className="text-xl font-semibold tracking-tight text-slate-950 dark:text-white sm:text-2xl">{value}</p>
-        {trend && <span className={`rounded-full px-2 py-1 text-[11px] font-semibold ${trendTone(trend)}`}>
-          {trend === 'increasing' ? <ArrowUpOutlined /> : trend === 'decreasing' ? <ArrowDownOutlined /> : null} {note}
-        </span>}
+        {trend && trendValue && (
+          <TrendBadge
+            trend={trend}
+            value={trendValue}
+            label={trendLabel}
+            srLabel={`${label}: ${value}, ${trendValue} ${trendLabel || ''}`.trim()}
+          />
+        )}
       </div>
       {!trend && <p className={`mt-2 text-xs ${muted}`}>{note}</p>}
     </article>
   );
 }
 
-function RevenueMetric({ label, value, badge, note }) {
+function niceCeiling(value) {
+  const target = Math.max(Number(value) || 0, 1) * 1.18;
+  const magnitude = 10 ** Math.floor(Math.log10(target));
+  const step = magnitude / 2;
+  return Math.ceil(target / step) * step;
+}
+
+function MonthTick({ x, y, payload, index, lastIndex }) {
+  const tickIndex = index ?? payload.index;
+  const isLast = tickIndex === lastIndex;
   return (
-    <Link
-      to="/inventory/report"
-      className="-m-2 block rounded-lg p-2 transition-colors hover:bg-slate-50 focus-visible:bg-slate-50 dark:hover:bg-slate-800/60 dark:focus-visible:bg-slate-800/60"
+    <text
+      x={x}
+      y={y + 12}
+      textAnchor="middle"
+      className={isLast
+        ? 'fill-sky-700 text-[11px] font-semibold dark:fill-sky-300'
+        : 'fill-slate-500 text-[11px] dark:fill-slate-400'}
     >
-      <span className={`block text-sm font-medium ${muted}`}>{label}</span>
-      <span className="mt-1.5 flex flex-wrap items-center gap-2">
-        <strong className="text-xl font-semibold tabular-nums tracking-tight text-slate-950 dark:text-white sm:text-2xl">{value}</strong>
-        {badge}
-      </span>
-      {note && <span className={`mt-1 block text-xs ${muted}`}>{note}</span>}
-    </Link>
+      {payload.value}
+    </text>
   );
 }
 
-/* Shopify App Home "metrics card" composition: a responsive grid of clickable
-   metrics with crisp dividers, a large value and an inline trend badge. */
-function RevenueTrend({ rows, monthLabel, value, trend, trendPercent }) {
+function RevenueDot({ cx, cy, index, lastIndex }) {
+  if (cx == null || cy == null) return null;
+  if (index === lastIndex) {
+    return (
+      <g>
+        <circle cx={cx} cy={cy} r={9} fill="var(--chart-line)" opacity={0.14} />
+        <circle cx={cx} cy={cy} r={4} strokeWidth={2} className="fill-sky-600 stroke-white dark:fill-sky-400 dark:stroke-slate-900" />
+      </g>
+    );
+  }
+  return <circle cx={cx} cy={cy} r={2.75} strokeWidth={1.75} className="fill-white stroke-sky-600 dark:fill-slate-900 dark:stroke-sky-400" />;
+}
+
+function RevenueTooltip({ active, payload, label }) {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs shadow-sm dark:border-slate-700 dark:bg-slate-900">
+      <p className={muted}>{label}</p>
+      <p className="mt-0.5 font-semibold tabular-nums text-slate-950 dark:text-white">{money(payload[0].value)}</p>
+    </div>
+  );
+}
+
+function RevenueTrend({ rows, maxValue, value, trend, trendValue, trendLabel }) {
+  const reducedMotion = useReducedMotion();
   const data = rows.map(item => ({ ...item, revenue: Number(item.revenue || 0) }));
-  if (!data.length) return <Empty className="py-10" description="No revenue data for this period" />;
-  const current = data[data.length - 1];
-  const previous = data[data.length - 2];
-  const average = data.reduce((sum, item) => sum + item.revenue, 0) / data.length;
-  const best = data.reduce((top, item) => (item.revenue > top.revenue ? item : top), data[0]);
-  const metrics = [
-    {
-      label: 'This month',
-      value,
-      badge: <TrendBadge direction={trend}>{percent(trendPercent)}</TrendBadge>,
-      note: `${monthLabel || current.label} · vs same period last month`,
-    },
-    {
-      label: previous ? `Last month · ${previous.label}` : 'Last month',
-      value: previous ? money(previous.revenue) : '—',
-      note: previous ? 'Previous month in this period' : 'No prior month in this period',
-    },
-    {
-      label: `${data.length}-month average`,
-      value: money(average),
-      note: `Best month: ${best.label} · ${money(best.revenue)}`,
-    },
-  ];
+  const hasData = data.length > 0;
+  const average = hasData ? data.reduce((sum, item) => sum + item.revenue, 0) / data.length : 0;
+  const lastIndex = data.length - 1;
+  const ceiling = hasData ? niceCeiling(Math.max(maxValue, ...data.map(item => item.revenue))) : 1;
 
   return (
-    <div className="mt-5 flex flex-1 flex-col justify-center">
-      <div
-        className="grid grid-cols-1 sm:grid-cols-3"
-        role="group"
-        aria-label={`Monthly sales revenue: ${data.map(row => `${row.label} ${money(row.revenue)}`).join(', ')}`}
-      >
-        {metrics.map((metric, index) => (
-          <div
-            key={metric.label}
-            className={index > 0
-              ? 'mt-4 border-t border-slate-200 pt-4 dark:border-slate-800 sm:mt-0 sm:border-l sm:border-t-0 sm:pl-5 sm:pt-0'
-              : undefined}
-          >
-            <RevenueMetric {...metric} />
-          </div>
-        ))}
+    <div className="mt-1">
+      <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <strong className="text-2xl font-semibold tabular-nums tracking-tight text-slate-950 dark:text-white sm:text-[28px]">{value}</strong>
+          {trendValue && (
+            <TrendBadge
+              trend={trend}
+              value={trendValue}
+              label={trendLabel}
+              srLabel={`Sales revenue: ${value}, ${trendValue} ${trendLabel || ''}`.trim()}
+            />
+          )}
+        </div>
+        {hasData && (
+          <p className={`mb-1 text-xs ${muted}`}>
+            {data.length}-month avg <span className="font-medium tabular-nums text-slate-700 dark:text-slate-300">{money(average)}</span>
+          </p>
+        )}
       </div>
+
+      {hasData ? (
+        <div
+          className="mt-4 h-48 sm:h-52 [--chart-cursor:#cbd5e1] [--chart-grid:#e2e8f0] [--chart-line:#0284c7] dark:[--chart-cursor:#334155] dark:[--chart-grid:#1e293b] dark:[--chart-line:#38bdf8]"
+          role="img"
+          aria-label={`Monthly sales revenue: ${data.map(row => `${row.label} ${money(row.revenue)}`).join(', ')}`}
+        >
+          <ResponsiveContainer width="100%" height="100%">
+            <AreaChart data={data} margin={{ top: 10, right: 8, bottom: 0, left: 8 }}>
+              <defs>
+                <linearGradient id="dashboard-revenue-fill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="var(--chart-line)" stopOpacity={0.24} />
+                  <stop offset="100%" stopColor="var(--chart-line)" stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid vertical={false} strokeDasharray="3 4" stroke="var(--chart-grid)" />
+              <XAxis dataKey="label" axisLine={false} tickLine={false} interval={0} tick={props => <MonthTick {...props} lastIndex={lastIndex} />} />
+              <YAxis hide domain={[0, ceiling]} />
+              <Tooltip
+                cursor={{ stroke: 'var(--chart-cursor)', strokeWidth: 1 }}
+                content={<RevenueTooltip />}
+              />
+              <Area
+                type="monotone"
+                dataKey="revenue"
+                stroke="var(--chart-line)"
+                strokeWidth={2.25}
+                fill="url(#dashboard-revenue-fill)"
+                isAnimationActive={!reducedMotion}
+                animationDuration={600}
+                dot={props => <RevenueDot {...props} lastIndex={lastIndex} />}
+                activeDot={props => <circle cx={props.cx} cy={props.cy} r={4.5} strokeWidth={2} className="fill-sky-600 stroke-white dark:fill-sky-400 dark:stroke-slate-900" />}
+              />
+            </AreaChart>
+          </ResponsiveContainer>
+        </div>
+      ) : <Empty className="py-10" description="No revenue data for this period" />}
     </div>
   );
 }
@@ -168,6 +256,7 @@ export default function Dashboard() {
     [modelRows, monthKey]
   );
   const maxModelSales = Math.max(1, ...currentModels.map(row => row.sold));
+  const maxRevenue = Math.max(1, ...revenue.map(row => Number(row.revenue || 0)));
   const target = Math.max(1, Number(monthly.targetUnits || 25));
   const progress = Math.min(100, Math.max(0, Number(monthly.soldUnitsMTD || 0) / target * 100));
   const firstName = user?.name?.trim()?.split(/\s+/)[0] || user?.email?.split('@')[0] || 'there';
@@ -179,20 +268,22 @@ export default function Dashboard() {
     hour: 'numeric', hourCycle: 'h23', timeZone: 'Asia/Colombo',
   }).format(now));
   const greeting = colomboHour < 12
-    ? { text: 'Good morning', emoji: '🌅', period: 'morning' }
+    ? { text: 'Good morning', emoji: '🌅', asset: greetingSunrise }
     : colomboHour < 17
-      ? { text: 'Good afternoon', emoji: '☀️', period: 'afternoon' }
-      : { text: 'Good evening', emoji: '🌇', period: 'evening' };
+      ? { text: 'Good afternoon', emoji: '☀️', asset: greetingSun }
+      : { text: 'Good evening', emoji: '🌇', asset: greetingSunset };
   const unitsDelta = Number(monthly.soldUnitsMTD || 0) - Number(monthly.lastMonthSamePeriodUnits || 0);
   const unitsDeltaNote = unitsDelta === 0
     ? 'Same as last month'
     : `${Math.abs(unitsDelta)} ${Math.abs(unitsDelta) === 1 ? 'bike' : 'bikes'} ${unitsDelta > 0 ? 'more' : 'fewer'} than last month`;
+  const unitsTrendValue = `${Math.abs(unitsDelta)} ${Math.abs(unitsDelta) === 1 ? 'bike' : 'bikes'}`;
+  const unitsTrendLabel = unitsDelta === 0 ? 'same as last month' : `${unitsDelta > 0 ? 'more' : 'fewer'} than last month`;
 
   return (
     <main className="mx-auto max-w-[1600px] space-y-4 px-4 py-5 sm:px-6 lg:px-8">
       <header className="flex flex-col gap-4 border-b border-slate-200 pb-5 dark:border-slate-800 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex min-w-0 items-center gap-3">
-          <GreetingSticker period={greeting.period} emoji={greeting.emoji} />
+          <GreetingSticker asset={greeting.asset} emoji={greeting.emoji} />
           <div className="min-w-0">
             <h1 className="text-2xl font-semibold tracking-tight text-slate-950 dark:text-white sm:text-[28px]">{greeting.text}, {firstName}</h1>
             <p className={`mt-1 text-sm ${muted}`}>{dateLabel}</p>
@@ -211,24 +302,25 @@ export default function Dashboard() {
 
       {!loading && !error && analytics && <>
         <section data-tour="dashboard-metrics" aria-label="Key business metrics" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <MetricCard icon={<ShoppingCartOutlined />} label="Bikes sold this month" value={monthly.soldUnitsMTD || 0} note={unitsDeltaNote} trend={monthly.unitTrendDirection} tone="purple" />
-          <MetricCard icon={<BarChartOutlined />} label="Sales revenue" value={money(monthly.revenueMTD)} note={`${percent(monthly.revenueTrendPercent)} vs last month`} trend={monthly.revenueTrendDirection} tone="indigo" />
+          <MetricCard icon={<ShoppingCartOutlined />} label="Bikes sold this month" value={monthly.soldUnitsMTD || 0} note={unitsDeltaNote} trend={monthly.unitTrendDirection} trendValue={unitsTrendValue} trendLabel={unitsTrendLabel} tone="purple" />
+          <MetricCard icon={<BarChartOutlined />} label="Sales revenue" value={money(monthly.revenueMTD)} note={`${percent(monthly.revenueTrendPercent)} vs last month`} trend={monthly.revenueTrendDirection} trendValue={percent(monthly.revenueTrendPercent)} trendLabel="vs last month" tone="indigo" />
           <MetricCard icon={<FileTextOutlined />} label="Projected month-end sales" value={`${Math.round(monthly.projectedMonthEndUnits || 0)} bikes`} note={`Target: ${monthly.targetUnits || 25} bikes`} tone="green" />
           <MetricCard icon={<ClockCircleOutlined />} label="90+ day stock" value={`${analytics.stockPenaltySummary?.totalUnits || 0} bikes`} note={`${analytics.stockPenaltySummary?.totalModels || 0} models · ${money(analytics.stockPenaltySummary?.totalValueAtRisk)} at risk`} tone="orange" />
         </section>
 
         <section className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.45fr)_minmax(300px,1fr)]">
-          <article data-tour="dashboard-revenue" className={`${card} flex flex-col p-4 sm:p-5`}>
+          <article data-tour="dashboard-revenue" className={`${card} p-4 sm:p-5`}>
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div><h2 className="font-semibold text-slate-900 dark:text-white">Revenue trend</h2><p className={`mt-1 text-xs ${muted}`}>Monthly sales · last six months</p></div>
               <Link className="text-xs font-medium text-sky-700 hover:text-sky-600 dark:text-sky-300" to="/inventory/report">Full report <ArrowRightOutlined /></Link>
             </div>
             <RevenueTrend
               rows={revenue}
-              monthLabel={monthly.monthLabel}
+              maxValue={maxRevenue}
               value={money(monthly.revenueMTD)}
               trend={monthly.revenueTrendDirection}
-              trendPercent={monthly.revenueTrendPercent}
+              trendValue={percent(monthly.revenueTrendPercent)}
+              trendLabel="vs last month"
             />
           </article>
 
