@@ -4,10 +4,12 @@ import {
   ArrowDownOutlined,
   ArrowRightOutlined,
   ArrowUpOutlined,
-  BarChartOutlined,
   CheckCircleOutlined,
   ClockCircleOutlined,
+  DashboardOutlined,
+  DollarOutlined,
   FileTextOutlined,
+  LineChartOutlined,
   PlusOutlined,
   QuestionCircleOutlined,
   ReloadOutlined,
@@ -23,6 +25,7 @@ import { getInventoryReportAnalytics } from '../services/inventoryService';
 import greetingSunrise from '../assets/lottie/greeting-sunrise.json';
 import greetingSun from '../assets/lottie/greeting-sun.json';
 import greetingSunset from '../assets/lottie/greeting-sunset.json';
+import scooterIcon from '../assets/icons/scooter-user.png';
 
 const money = value => `Rs. ${Number(value || 0).toLocaleString('en-LK', { maximumFractionDigits: 0 })}`;
 const percent = value => `${Math.abs(Number(value || 0) * 100).toFixed(1)}%`;
@@ -30,9 +33,9 @@ const card = 'rounded-xl border border-slate-200 bg-white shadow-sm dark:border-
 const muted = 'text-slate-500 dark:text-slate-400';
 
 const trendTone = trend => trend === 'increasing'
-  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-400/25 dark:text-emerald-200'
+  ? 'bg-emerald-200 text-emerald-900 dark:bg-emerald-400/30 dark:text-emerald-100'
   : trend === 'decreasing'
-    ? 'bg-rose-100 text-rose-800 dark:bg-rose-400/25 dark:text-rose-200'
+    ? 'bg-rose-200 text-rose-900 dark:bg-rose-400/30 dark:text-rose-100'
     : 'bg-slate-100 text-slate-700 dark:bg-slate-700/80 dark:text-slate-200';
 
 function TrendBadge({ trend, value, label, srLabel }) {
@@ -74,19 +77,38 @@ function GreetingSticker({ asset, emoji }) {
   );
 }
 
+function MotorcycleIcon() {
+  return (
+    <span
+      className="block h-6 w-6 bg-current"
+      style={{
+        maskImage: `url(${scooterIcon})`,
+        WebkitMaskImage: `url(${scooterIcon})`,
+        maskRepeat: 'no-repeat',
+        WebkitMaskRepeat: 'no-repeat',
+        maskPosition: 'center',
+        WebkitMaskPosition: 'center',
+        maskSize: 'contain',
+        WebkitMaskSize: 'contain',
+      }}
+      aria-hidden="true"
+    />
+  );
+}
+
 function MetricCard({ icon, label, value, note, tone = 'blue', trend, trendValue, trendLabel }) {
   const tones = {
-    green: 'bg-green-50 text-green-700 dark:bg-green-400/10 dark:text-green-300',
-    orange: 'bg-orange-50 text-orange-700 dark:bg-orange-400/10 dark:text-orange-300',
-    purple: 'bg-purple-50 text-purple-700 dark:bg-purple-400/10 dark:text-purple-300',
-    indigo: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-400/10 dark:text-indigo-300',
+    green: 'text-green-600 dark:text-green-400',
+    orange: 'text-orange-600 dark:text-orange-400',
+    purple: 'text-purple-600 dark:text-purple-400',
+    indigo: 'text-indigo-600 dark:text-indigo-400',
   };
 
   return (
     <article className={`${card} p-4`}>
       <div className="flex items-start justify-between gap-3">
         <p className={`text-sm font-medium ${muted}`}>{label}</p>
-         <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg text-base ${tones[tone]}`}>{icon}</span>
+        <span className={`shrink-0 text-2xl ${tones[tone]}`} aria-hidden="true">{icon}</span>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5">
         <p className="text-xl font-semibold tracking-tight text-slate-950 dark:text-white sm:text-2xl">{value}</p>
@@ -246,6 +268,10 @@ export default function Dashboard() {
   const revenue = analytics?.revenueSeries || [];
   const modelRows = analytics?.salesByModelPerMonth?.rows || [];
   const alerts = analytics?.stockPenaltyAlerts || [];
+  const stockSummary = analytics?.stockPenaltySummary || {};
+  const stockTotalUnits = Number(stockSummary.totalUnits ?? alerts.reduce((sum, row) => sum + Number(row.agedUnits || 0), 0));
+  const stockTotalModels = Number(stockSummary.totalModels ?? alerts.length);
+  const stockTotalValueAtRisk = Number(stockSummary.totalValueAtRisk ?? alerts.reduce((sum, row) => sum + Number(row.stockValueAtRisk || 0), 0));
   const monthKey = monthly.monthKey;
   const currentModels = useMemo(
     () => modelRows
@@ -302,9 +328,9 @@ export default function Dashboard() {
 
       {!loading && !error && analytics && <>
         <section data-tour="dashboard-metrics" aria-label="Key business metrics" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <MetricCard icon={<ShoppingCartOutlined />} label="Bikes sold this month" value={monthly.soldUnitsMTD || 0} note={unitsDeltaNote} trend={monthly.unitTrendDirection} trendValue={unitsTrendValue} trendLabel={unitsTrendLabel} tone="purple" />
-          <MetricCard icon={<BarChartOutlined />} label="Sales revenue" value={money(monthly.revenueMTD)} note={`${percent(monthly.revenueTrendPercent)} vs last month`} trend={monthly.revenueTrendDirection} trendValue={percent(monthly.revenueTrendPercent)} trendLabel="vs last month" tone="indigo" />
-          <MetricCard icon={<FileTextOutlined />} label="Projected month-end sales" value={`${Math.round(monthly.projectedMonthEndUnits || 0)} bikes`} note={`Target: ${monthly.targetUnits || 25} bikes`} tone="green" />
+          <MetricCard icon={<MotorcycleIcon />} label="Bikes sold this month" value={monthly.soldUnitsMTD || 0} note={unitsDeltaNote} trend={monthly.unitTrendDirection} trendValue={unitsTrendValue} trendLabel={unitsTrendLabel} tone="purple" />
+          <MetricCard icon={<DollarOutlined />} label="Sales revenue" value={money(monthly.revenueMTD)} note={`${percent(monthly.revenueTrendPercent)} vs last month`} trend={monthly.revenueTrendDirection} trendValue={percent(monthly.revenueTrendPercent)} trendLabel="vs last month" tone="indigo" />
+          <MetricCard icon={<LineChartOutlined />} label="Projected month-end sales" value={`${Math.round(monthly.projectedMonthEndUnits || 0)} bikes`} note={`Target: ${monthly.targetUnits || 25} bikes`} tone="green" />
           <MetricCard icon={<ClockCircleOutlined />} label="90+ day stock" value={`${analytics.stockPenaltySummary?.totalUnits || 0} bikes`} note={`${analytics.stockPenaltySummary?.totalModels || 0} models · ${money(analytics.stockPenaltySummary?.totalValueAtRisk)} at risk`} tone="orange" />
         </section>
 
@@ -325,7 +351,7 @@ export default function Dashboard() {
           </article>
 
           <article data-tour="dashboard-sales-pace" className={`${card} p-4 sm:p-5`}>
-            <div className="flex items-start justify-between gap-3"><div><h2 className="font-semibold text-slate-900 dark:text-white">Sales pace</h2><p className={`mt-1 text-xs ${muted}`}>{monthly.monthLabel || 'This month'}</p></div><span className="grid h-10 w-10 place-items-center rounded-xl bg-sky-50 text-lg text-sky-700 dark:bg-sky-400/10 dark:text-sky-300"><FileTextOutlined /></span></div>
+            <div className="flex items-start justify-between gap-3"><div><h2 className="font-semibold text-slate-900 dark:text-white">Sales pace</h2><p className={`mt-1 text-xs ${muted}`}>{monthly.monthLabel || 'This month'}</p></div><DashboardOutlined aria-hidden="true" className="text-2xl text-sky-600 dark:text-sky-400" /></div>
             <div className="mt-4 flex items-end gap-2"><strong className="text-4xl font-semibold tracking-tight text-slate-950 dark:text-white">{monthly.soldUnitsMTD || 0}</strong><span className={`mb-1 text-sm ${muted}`}>bikes sold</span></div>
             <div className="mt-4 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"><div className="h-full rounded-full bg-gradient-to-r from-sky-600 to-cyan-400 dark:from-sky-500 dark:to-cyan-300" style={{ width: `${progress}%` }} /></div>
             <div className={`mt-2 flex justify-between text-xs ${muted}`}><span>Progress toward monthly target</span><span>{monthly.targetUnits || 25}</span></div>
@@ -346,10 +372,28 @@ export default function Dashboard() {
           </article>
 
           <article data-tour="dashboard-stock-alerts" className={`${card} p-4 sm:p-5`}>
-            <div className="mb-5 flex items-start justify-between gap-3"><div><h2 className="font-semibold text-slate-900 dark:text-white">Stock needing attention</h2><p className={`mt-1 text-xs ${muted}`}>Available bikes held for 90 days or more</p></div><WarningOutlined className="text-lg text-amber-500" /></div>
-            {alerts.length ? <div className="space-y-2">{alerts.slice(0, 4).map(row => <Link key={row.modelId || row.modelName} to="/inventory/report" className="flex items-center justify-between gap-3 rounded-xl border border-amber-200/70 bg-amber-50/60 p-3 transition hover:bg-amber-100 dark:border-amber-400/10 dark:bg-amber-400/5 dark:hover:bg-amber-400/10">
-              <span className="min-w-0"><strong className="block truncate text-xs font-medium text-slate-800 dark:text-slate-200">{row.modelName}</strong><small className={`mt-1 block ${muted}`}>Oldest: {row.oldestAgeDays} days</small></span><span className="shrink-0 text-right"><strong className="block text-xs text-amber-800 dark:text-amber-300">{row.agedUnits} bikes</strong><small className={`mt-1 block ${muted}`}>{money(row.stockValueAtRisk)}</small></span>
-            </Link>)}</div> : <div className="flex items-center gap-2 rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800 dark:bg-emerald-400/10 dark:text-emerald-300"><CheckCircleOutlined /> No available bikes have crossed the 90-day threshold.</div>}
+            <div className="mb-5 flex items-start justify-between gap-3"><div><h2 className="font-semibold text-slate-900 dark:text-white">Stock needing attention</h2><p className={`mt-1 text-xs ${muted}`}>Available bikes held for 90 days or more</p></div><WarningOutlined aria-hidden="true" className="text-2xl text-red-600 dark:text-red-400" /></div>
+            {alerts.length ? <>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 dark:border-red-400/25 dark:bg-red-500/10">
+                <span className="inline-flex items-center gap-2 text-xs font-semibold text-red-900 dark:text-red-200">
+                  <WarningOutlined aria-hidden="true" className="text-red-600 dark:text-red-400" />
+                  {stockTotalUnits} bikes need attention
+                </span>
+                <span className="text-xs font-medium text-red-800 dark:text-red-200">
+                  {stockTotalModels} models &middot; {money(stockTotalValueAtRisk)} at risk
+                </span>
+              </div>
+              <div className="space-y-2">{alerts.slice(0, 4).map(row => <Link key={row.modelId || row.modelName} to="/inventory/report" className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2.5 transition hover:border-red-300 hover:bg-red-50/40 dark:border-slate-700 dark:bg-slate-900/50 dark:hover:border-red-400/40 dark:hover:bg-red-500/5">
+                <span className="min-w-0">
+                  <strong className="block truncate text-xs font-medium text-slate-800 dark:text-slate-200">{row.modelName}</strong>
+                  <small className="mt-1 block text-xs">
+                    <span className="font-medium text-red-700 dark:text-red-300">Oldest: {row.oldestAgeDays} days</span>
+                    <span className={`ml-2 ${muted}`}>{money(row.stockValueAtRisk)} at risk</span>
+                  </small>
+                </span>
+                <span className="shrink-0 rounded-md bg-red-600 px-2.5 py-1 text-xs font-semibold text-white shadow-sm dark:bg-red-500">{row.agedUnits} bikes</span>
+              </Link>)}</div>
+            </> : <div className="flex items-center gap-2 rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800 dark:bg-emerald-400/10 dark:text-emerald-300"><CheckCircleOutlined /> No available bikes have crossed the 90-day threshold.</div>}
             <Link to="/inventory/report" className="mt-4 inline-flex items-center gap-2 text-xs font-medium text-sky-700 dark:text-sky-300">Open inventory analytics <ArrowRightOutlined /></Link>
           </article>
         </section>
