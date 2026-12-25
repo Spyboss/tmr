@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   AppstoreOutlined,
+  ArrowRightOutlined,
   BankOutlined,
   BarChartOutlined,
   CloseOutlined,
@@ -22,6 +23,8 @@ import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { useShortcutHelp } from '../contexts/ShortcutHelpContext';
 import { getVerificationStatus } from '../services/verification';
+import { getInventoryReportAnalytics } from '../services/inventoryService';
+import NotificationBell from './NotificationBell';
 import apiClient from '../config/apiClient';
 
 const sections = [
@@ -56,6 +59,7 @@ export default function Navbar() {
   const { toggleHelp } = useShortcutHelp();
   const [dealerName, setDealerName] = useState('TMR Trading Lanka');
   const [verification, setVerification] = useState(null);
+  const [signals, setSignals] = useState(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
 
@@ -63,6 +67,7 @@ export default function Navbar() {
     if (!isAuthenticated) {
       setDealerName('TMR Trading Lanka (Pvt) Ltd');
       setVerification(null);
+      setSignals(null);
       return undefined;
     }
     let active = true;
@@ -78,6 +83,26 @@ export default function Navbar() {
       if (verificationResult.status === 'fulfilled') {
         setVerification(verificationResult.value);
       }
+    })();
+    // Bell signals load independently so a slow analytics call never delays
+    // the rest of the shell (dealer name / verification).
+    (async () => {
+      const [analyticsResult, claimsResult] = await Promise.allSettled([
+        getInventoryReportAnalytics(),
+        apiClient.get('/warranty-claims', { params: { status: 'pending', page: 1, limit: 1 } }),
+      ]);
+      if (!active) return;
+      const stock = analyticsResult.status === 'fulfilled'
+        ? analyticsResult.value?.stockPenaltySummary
+        : null;
+      setSignals({
+        agedUnits: Number(stock?.totalUnits || 0),
+        agedModels: Number(stock?.totalModels || 0),
+        agedValue: Number(stock?.totalValueAtRisk || 0),
+        pendingClaims: claimsResult.status === 'fulfilled'
+          ? Number(claimsResult.value?.total || 0)
+          : 0,
+      });
     })();
     return () => { active = false; };
   }, [isAuthenticated]);
@@ -136,11 +161,17 @@ export default function Navbar() {
 
   const navContent = (
     <>
-      <Link to="/" className="flex min-h-[76px] items-center gap-3 px-5">
-        <img src="/icon-192.png" alt="TMR" className="h-10 w-10 shrink-0 rounded-lg object-cover" />
+      <Link to="/" aria-label={`${dealerName} home`} className="flex min-h-[76px] items-center gap-3 border-b border-white/[0.07] px-5">
+        <span className="relative grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-xl bg-white/[0.06] ring-1 ring-white/15">
+          <img src="/icon-192.png" alt="" className="h-full w-full object-cover" />
+          <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-0.5 bg-sky-500" />
+        </span>
         <span className="min-w-0">
-          <strong className="block truncate text-[13px] font-semibold tracking-wide text-white">{dealerName}</strong>
-          <small className="mt-0.5 block text-[10px] font-medium uppercase tracking-[.16em] text-slate-400">Dealership workspace</small>
+          <strong title={dealerName} className="block truncate text-[13px] font-semibold leading-tight tracking-wide text-white">{dealerName}</strong>
+          <small className="mt-1 flex items-center gap-1.5 whitespace-nowrap text-[9.5px] font-semibold uppercase tracking-[.1em] text-slate-400">
+            <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-sky-500" />
+            Dealership workspace
+          </small>
         </span>
       </Link>
 
@@ -167,6 +198,24 @@ export default function Navbar() {
         ))}
       </nav>
 
+      <a
+        href="https://dms.uhadev.com"
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Explore UHADEV DMS (opens in a new tab)"
+        className="group m-3 mt-0 block rounded-xl border border-white/10 bg-gradient-to-br from-sky-500/20 via-white/[0.04] to-transparent p-3.5 transition hover:border-sky-400/40 hover:from-sky-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+      >
+        <span className="flex items-center justify-between gap-2">
+          <strong className="text-[11px] font-semibold uppercase tracking-[.18em] text-sky-300">UHADEV DMS</strong>
+          <span className="rounded-full border border-white/10 bg-white/[0.06] px-2 py-0.5 text-[9px] font-medium text-slate-300">Dealership OS</span>
+        </span>
+        <span className="mt-2 block text-xs font-medium leading-relaxed text-slate-200">
+          Sales, stock, bills and warranty running in one place.
+        </span>
+        <span className="mt-3 inline-flex items-center gap-1.5 text-[11px] font-semibold text-sky-300 group-hover:text-sky-200">
+          Explore UHADEV DMS <ArrowRightOutlined className="text-[10px] transition group-hover:translate-x-0.5" />
+        </span>
+      </a>
     </>
   );
 
@@ -178,6 +227,7 @@ export default function Navbar() {
       <div data-tour="navbar-actions" className="fixed left-[252px] right-0 top-0 z-30 hidden h-16 items-center justify-end gap-2 border-b border-slate-200 bg-white/95 px-6 backdrop-blur dark:border-slate-800 dark:bg-slate-900/90 lg:flex">
         <button type="button" onClick={toggleHelp} aria-label="Keyboard shortcuts" title="Keyboard shortcuts" className={iconButton}>?</button>
         <button type="button" onClick={toggleTheme} aria-label={isDarkMode ? 'Switch to light theme' : 'Switch to dark theme'} title={isDarkMode ? 'Switch to light theme' : 'Switch to dark theme'} className={iconButton}>{isDarkMode ? <SunOutlined /> : <MoonOutlined />}</button>
+        <NotificationBell signals={signals} verification={verification} />
         <div className="relative">
           <button type="button" aria-haspopup="menu" aria-expanded={accountOpen} onClick={() => setAccountOpen(open => !open)} className="flex max-w-56 items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:hover:bg-slate-800">
             <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-sky-700 text-sm font-semibold text-white">{user?.email?.charAt(0)?.toUpperCase() || 'U'}</span>
@@ -197,6 +247,7 @@ export default function Navbar() {
         </Link>
         <div className="flex items-center">
           <button type="button" onClick={toggleTheme} aria-label={isDarkMode ? 'Switch to light theme' : 'Switch to dark theme'} className={iconButton}>{isDarkMode ? <SunOutlined /> : <MoonOutlined />}</button>
+          <NotificationBell signals={signals} verification={verification} />
           <div className="relative">
             <button type="button" aria-haspopup="menu" aria-expanded={accountOpen} aria-label="Open account menu" onClick={() => setAccountOpen(open => !open)} className={iconButton}>
               <span className="grid h-7 w-7 place-items-center rounded-full bg-sky-700 text-xs font-semibold text-white">{user?.email?.charAt(0)?.toUpperCase() || 'U'}</span>
