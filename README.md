@@ -100,16 +100,32 @@ Detailed design notes live in [`docs/architecture/README.md`](./docs/architectur
 ## Screenshots
 
 <p align="center">
-  <img src="./docs/screenshots/dashboard-overview.png" alt="Dashboard overview showing monthly sales, revenue trend, top-selling models and 90+ day stock alerts" width="100%" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./docs/screenshots/dashboard-overview-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="./docs/screenshots/dashboard-overview-light.png" />
+    <img src="./docs/screenshots/dashboard-overview-light.png" alt="Dashboard overview showing monthly sales, revenue trend, top-selling models and 90+ day stock alerts" width="100%" />
+  </picture>
 </p>
-<p align="center"><sub><strong>Dashboard overview</strong> · monthly sales pace, revenue trend, top-selling models and aged stock alerts</sub></p>
+<p align="center"><sub><strong>Dashboard overview</strong> · monthly sales pace, revenue trend, top-selling models and aged stock alerts · switches with your GitHub theme</sub></p>
 
 | Bill creation | Inventory analytics |
 | :---: | :---: |
-| [![Bill creation form with customer, vehicle and payment details](./docs/screenshots/bill-creation.png)](./docs/screenshots/bill-creation.png) | [![Inventory analytics showing sales pace, model-wise sales and 90+ day stock risk](./docs/screenshots/inventory-analytics.png)](./docs/screenshots/inventory-analytics.png) |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/screenshots/bill-creation-dark.png" /><source media="(prefers-color-scheme: light)" srcset="./docs/screenshots/bill-creation-light.png" /><img src="./docs/screenshots/bill-creation-light.png" alt="Bill creation form with customer, vehicle and payment details" /></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="./docs/screenshots/inventory-analytics-dark.png" /><source media="(prefers-color-scheme: light)" srcset="./docs/screenshots/inventory-analytics-light.png" /><img src="./docs/screenshots/inventory-analytics-light.png" alt="Inventory analytics showing sales pace, model-wise sales and 90+ day stock risk" /></picture> |
 | <sub><strong>Bill creation</strong> · customer, vehicle and payment details with optional inventory selection</sub> | <sub><strong>Inventory analytics</strong> · sales pace, model-wise units and 90+ day stock risk</sub> |
 
-> Screenshots are captured from the running application with illustrative sample data. High-resolution PNGs live in [`docs/screenshots`](./docs/screenshots).
+<details>
+<summary><strong>Switch view</strong> · expand to compare dark and light screenshots</summary>
+<br />
+
+| Dark theme | Light theme |
+| :---: | :---: |
+| [![Dashboard overview — dark theme](./docs/screenshots/dashboard-overview-dark.png)](./docs/screenshots/dashboard-overview-dark.png) | [![Dashboard overview — light theme](./docs/screenshots/dashboard-overview-light.png)](./docs/screenshots/dashboard-overview-light.png) |
+| [![Bill creation — dark theme](./docs/screenshots/bill-creation-dark.png)](./docs/screenshots/bill-creation-dark.png) | [![Bill creation — light theme](./docs/screenshots/bill-creation-light.png)](./docs/screenshots/bill-creation-light.png) |
+| [![Inventory analytics — dark theme](./docs/screenshots/inventory-analytics-dark.png)](./docs/screenshots/inventory-analytics-dark.png) | [![Inventory analytics — light theme](./docs/screenshots/inventory-analytics-light.png)](./docs/screenshots/inventory-analytics-light.png) |
+
+</details>
+
+> Screenshots use illustrative sample data and are captured from the running application. GitHub READMEs cannot run a scripted light/dark switch, so the gallery follows your GitHub theme automatically; expand **Switch view** to see both themes. High-resolution 1920×1280 PNGs live in [`docs/screenshots`](./docs/screenshots).
 
 ## Getting Started
 
