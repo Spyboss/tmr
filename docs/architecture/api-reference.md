@@ -119,7 +119,7 @@ When updating a bill that involves inventory changes, the response includes addi
 | GET | `/api/inventory/analytics` | Authenticated | Extended statistics for dashboards (turnover, stock ageing). |
 | GET | `/api/inventory/available/:modelId` | Authenticated | Return available bikes for a model. |
 | GET | `/api/inventory/report/pdf` | Authenticated | Download inventory report PDF. Accepts `sortMode` query param (`date` or `model`). |
-| GET | `/api/inventory/report/analytics` | Authenticated | Enhanced analytics for the inventory report dashboard. Returns monthly performance metrics, sales pace tracking, revenue series, sales by model per month, and 3-Month Stock Penalty Alerts including chassis numbers for aged stock. |
+| GET | `/api/inventory/report/analytics` | Authenticated | Enhanced analytics for the inventory report dashboard. Returns monthly performance metrics, sales pace tracking, revenue series (last six months plus the same months one year earlier for comparison), sales by model per month, and 3-Month Stock Penalty Alerts including chassis numbers for aged stock. |
 
 ## Quotations & Invoices
 

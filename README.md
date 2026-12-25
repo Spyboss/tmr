@@ -103,10 +103,10 @@ Detailed design notes live in [`docs/architecture/README.md`](./docs/architectur
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./docs/screenshots/dashboard-overview-dark.png" />
     <source media="(prefers-color-scheme: light)" srcset="./docs/screenshots/dashboard-overview-light.png" />
-    <img src="./docs/screenshots/dashboard-overview-light.png" alt="Dashboard overview showing monthly sales, revenue trend, top-selling models and 90+ day stock alerts" width="100%" />
+    <img src="./docs/screenshots/dashboard-overview-light.png" alt="Dashboard overview showing monthly sales, revenue trend versus last year, top-selling models and 90+ day stock alerts" width="100%" />
   </picture>
 </p>
-<p align="center"><sub><strong>Dashboard overview</strong> · monthly sales pace, revenue trend, top-selling models and aged stock alerts · switches with your GitHub theme</sub></p>
+<p align="center"><sub><strong>Dashboard overview</strong> · monthly sales pace, revenue trend vs last year, top-selling models and aged stock alerts · switches with your GitHub theme</sub></p>
 
 | Bill creation | Inventory analytics |
 | :---: | :---: |
