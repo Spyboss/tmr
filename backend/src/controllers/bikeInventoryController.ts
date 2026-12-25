@@ -921,6 +921,8 @@ export const getInventoryReportAnalytics = async (req: AuthRequest, res: Respons
     const nextMonthStart = addMonths(currentMonthStart, 1);
     const previousMonthStart = addMonths(currentMonthStart, -1);
     const reportWindowStart = addMonths(currentMonthStart, -5);
+    const previousYearReportWindowStart = addMonths(reportWindowStart, -12);
+    const previousYearReportWindowEnd = addMonths(nextMonthStart, -12);
     const ninetyDaysAgo = new Date(now.getTime() - (90 * 24 * 60 * 60 * 1000));
     const currentDayOfMonth = now.getDate();
     const daysInCurrentMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
@@ -1061,7 +1063,12 @@ export const getInventoryReportAnalytics = async (req: AuthRequest, res: Respons
       Bill.aggregate([
         {
           $match: {
-            billDate: { $gte: reportWindowStart, $lt: nextMonthStart },
+            // Current six-month window plus the same six months one year earlier,
+            // so the dashboard can overlay a prior-year comparison line.
+            $or: [
+              { billDate: { $gte: reportWindowStart, $lt: nextMonthStart } },
+              { billDate: { $gte: previousYearReportWindowStart, $lt: previousYearReportWindowEnd } }
+            ],
             ...billMatch
           }
         },
@@ -1179,11 +1186,18 @@ export const getInventoryReportAnalytics = async (req: AuthRequest, res: Respons
       revenueByMonth.set(getMonthKey(monthDate), entry.revenue || 0);
     });
 
-    const revenueSeries = months.map(month => ({
-      monthKey: month.key,
-      label: month.label,
-      revenue: revenueByMonth.get(month.key) || 0
-    }));
+    const revenueSeries = months.map((month, index) => {
+      const previousYearMonth = addMonths(reportWindowStart, index - 12);
+      const previousYearMonthKey = getMonthKey(previousYearMonth);
+      return {
+        monthKey: month.key,
+        label: month.label,
+        revenue: revenueByMonth.get(month.key) || 0,
+        previousYearMonthKey,
+        previousYearLabel: MONTH_LABEL_FORMATTER.format(previousYearMonth),
+        previousYearRevenue: revenueByMonth.get(previousYearMonthKey) || 0
+      };
+    });
 
     const soldUnitsMTD = currentMonthSalesAgg[0]?.soldUnits || 0;
     const previousMonthSamePeriodUnits = previousMonthSalesAgg[0]?.soldUnits || 0;

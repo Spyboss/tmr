@@ -17,7 +17,7 @@ import {
   WarningOutlined,
 } from '@ant-design/icons';
 import { Link } from 'react-router-dom';
-import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { LottieLight } from 'lottie-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useAutoTour, useTour } from '../contexts/TourContext';
@@ -221,21 +221,52 @@ function RevenueDot({ cx, cy, index, lastIndex }) {
 
 function RevenueTooltip({ active, payload, label }) {
   if (!active || !payload?.length) return null;
+  const current = payload.find(item => item.dataKey === 'revenue');
+  const previous = payload.find(item => item.dataKey === 'previousYearRevenue');
+  if (!current && !previous) return null;
+  const previousLabel = previous?.payload?.previousYearLabel;
   return (
-    <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs shadow-sm dark:border-slate-700 dark:bg-slate-900">
+    <div className="min-w-[170px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs shadow-sm dark:border-slate-700 dark:bg-slate-900">
       <p className={muted}>{label}</p>
-      <p className="mt-0.5 font-semibold tabular-nums text-slate-950 dark:text-white">{money(payload[0].value)}</p>
+      {current && (
+        <div className="mt-1 flex items-center justify-between gap-4">
+          <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-sky-600 dark:bg-sky-400" />
+            This year
+          </span>
+          <span className="font-semibold tabular-nums text-slate-950 dark:text-white">{money(current.value)}</span>
+        </div>
+      )}
+      {previous && (
+        <div className="mt-0.5 flex items-center justify-between gap-4">
+          <span className="inline-flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
+            <span aria-hidden="true" className="w-3 border-t-2 border-dotted border-slate-400 dark:border-slate-500" />
+            Last year{previousLabel ? ` (${previousLabel})` : ''}
+          </span>
+          <span className="font-medium tabular-nums text-slate-700 dark:text-slate-200">{money(previous.value)}</span>
+        </div>
+      )}
     </div>
   );
 }
 
 function RevenueTrend({ rows, maxValue, value, trend, trendValue, trendLabel }) {
   const reducedMotion = useReducedMotion();
-  const data = rows.map(item => ({ ...item, revenue: Number(item.revenue || 0) }));
+  const data = rows.map(item => ({
+    ...item,
+    revenue: Number(item.revenue || 0),
+    previousYearRevenue: Number(item.previousYearRevenue || 0),
+  }));
   const hasData = data.length > 0;
+  const hasPreviousYear = hasData && data.some(item => item.previousYearRevenue > 0);
   const average = hasData ? data.reduce((sum, item) => sum + item.revenue, 0) / data.length : 0;
   const lastIndex = data.length - 1;
-  const ceiling = hasData ? niceCeiling(Math.max(maxValue, ...data.map(item => item.revenue))) : 1;
+  const ceiling = hasData
+    ? niceCeiling(Math.max(maxValue, ...data.map(item => item.revenue), ...data.map(item => item.previousYearRevenue)))
+    : 1;
+  const ariaLabel = hasData
+    ? `Monthly sales revenue: ${data.map(row => `${row.label} ${money(row.revenue)}${hasPreviousYear ? `, last year ${money(row.previousYearRevenue)}` : ''}`).join('; ')}`
+    : '';
 
   return (
     <div className="mt-1">
@@ -260,12 +291,12 @@ function RevenueTrend({ rows, maxValue, value, trend, trendValue, trendLabel }) 
 
       {hasData ? (
         <div
-          className="mt-4 h-48 sm:h-52 [--chart-cursor:#cbd5e1] [--chart-grid:#e2e8f0] [--chart-line:#0284c7] dark:[--chart-cursor:#334155] dark:[--chart-grid:#1e293b] dark:[--chart-line:#38bdf8]"
+          className="mt-4 h-48 sm:h-52 [--chart-cursor:#cbd5e1] [--chart-grid:#e2e8f0] [--chart-line:#0284c7] [--chart-prev:#64748b] dark:[--chart-cursor:#334155] dark:[--chart-grid:#1e293b] dark:[--chart-line:#38bdf8] dark:[--chart-prev:#94a3b8]"
           role="img"
-          aria-label={`Monthly sales revenue: ${data.map(row => `${row.label} ${money(row.revenue)}`).join(', ')}`}
+          aria-label={ariaLabel}
         >
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={data} margin={{ top: 10, right: 8, bottom: 0, left: 8 }}>
+            <ComposedChart data={data} margin={{ top: 10, right: 8, bottom: 0, left: 8 }}>
               <defs>
                 <linearGradient id="dashboard-revenue-fill" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor="var(--chart-line)" stopOpacity={0.24} />
@@ -282,6 +313,7 @@ function RevenueTrend({ rows, maxValue, value, trend, trendValue, trendLabel }) 
               <Area
                 type="monotone"
                 dataKey="revenue"
+                name="This year"
                 stroke="var(--chart-line)"
                 strokeWidth={2.25}
                 fill="url(#dashboard-revenue-fill)"
@@ -290,7 +322,22 @@ function RevenueTrend({ rows, maxValue, value, trend, trendValue, trendLabel }) 
                 dot={props => <RevenueDot {...props} lastIndex={lastIndex} />}
                 activeDot={props => <circle cx={props.cx} cy={props.cy} r={4.5} strokeWidth={2} className="fill-sky-600 stroke-white dark:fill-sky-400 dark:stroke-slate-900" />}
               />
-            </AreaChart>
+              {hasPreviousYear && (
+                <Line
+                  type="monotone"
+                  dataKey="previousYearRevenue"
+                  name="Last year"
+                  stroke="var(--chart-prev)"
+                  strokeWidth={1.75}
+                  strokeDasharray="2 5"
+                  strokeLinecap="round"
+                  dot={{ r: 2.25, fill: 'var(--chart-prev)', strokeWidth: 0 }}
+                  activeDot={{ r: 4.5, fill: 'var(--chart-prev)', strokeWidth: 0 }}
+                  isAnimationActive={!reducedMotion}
+                  animationDuration={600}
+                />
+              )}
+            </ComposedChart>
           </ResponsiveContainer>
         </div>
       ) : <Empty className="py-10" description="No revenue data for this period" />}
@@ -341,6 +388,7 @@ export default function Dashboard() {
   const podiumArrangement = podiumTop.length === 3 ? [podiumTop[1], podiumTop[0], podiumTop[2]] : podiumTop;
   const podiumRest = currentModels.slice(3, 5).map((row, index) => ({ row, rank: index + 4 }));
   const maxRevenue = Math.max(1, ...revenue.map(row => Number(row.revenue || 0)));
+  const hasPreviousYearRevenue = revenue.some(row => Number(row.previousYearRevenue || 0) > 0);
   const target = Math.max(1, Number(monthly.targetUnits || 25));
   const progress = Math.min(100, Math.max(0, Number(monthly.soldUnitsMTD || 0) / target * 100));
   const firstName = user?.name?.trim()?.split(/\s+/)[0] || user?.email?.split('@')[0] || 'there';
@@ -395,7 +443,24 @@ export default function Dashboard() {
         <section className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.45fr)_minmax(300px,1fr)]">
           <article data-tour="dashboard-revenue" className={`${card} p-4 sm:p-5`}>
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <div><h2 className="font-semibold text-slate-900 dark:text-white">Revenue trend</h2><p className={`mt-1 text-xs ${muted}`}>Monthly sales · last six months</p></div>
+              <div>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <h2 className="font-semibold text-slate-900 dark:text-white">Revenue trend</h2>
+                  {hasPreviousYearRevenue && (
+                    <span className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                      <span className="inline-flex items-center gap-1.5">
+                        <span aria-hidden="true" className="h-0.5 w-4 rounded-full bg-sky-600 dark:bg-sky-400" />
+                        This year
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <span aria-hidden="true" className="w-4 border-t-2 border-dotted border-slate-400 dark:border-slate-500" />
+                        Last year
+                      </span>
+                    </span>
+                  )}
+                </div>
+                <p className={`mt-1 text-xs ${muted}`}>{hasPreviousYearRevenue ? 'Monthly sales · last six months vs last year' : 'Monthly sales · last six months'}</p>
+              </div>
               <Link className="text-xs font-medium text-sky-700 hover:text-sky-600 dark:text-sky-300" to="/inventory/report">Full report <ArrowRightOutlined /></Link>
             </div>
             <RevenueTrend
