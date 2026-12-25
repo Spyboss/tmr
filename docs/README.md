@@ -21,4 +21,4 @@ This directory hosts the full knowledge base for the TMR Trading Lanka Business 
 
 ## Support
 
-For clarifications or proposed improvements, open a GitHub issue or contact Uminda Herath (`contact@uhadev.com`).
+For clarifications or proposed improvements, open a GitHub issue or contact Uminda Aberathne (`contact@uhadev.com`).
