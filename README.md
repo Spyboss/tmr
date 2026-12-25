@@ -99,11 +99,17 @@ Detailed design notes live in [`docs/architecture/README.md`](./docs/architectur
 
 ## Screenshots
 
-> Screenshots are captured during release reviews and stored in the project wiki. Replace this block with updated imagery when publishing externally.
+<p align="center">
+  <img src="./docs/screenshots/dashboard-overview.png" alt="Dashboard overview showing monthly sales, revenue trend, top-selling models and 90+ day stock alerts" width="100%" />
+</p>
+<p align="center"><sub><strong>Dashboard overview</strong> · monthly sales pace, revenue trend, top-selling models and aged stock alerts</sub></p>
 
-- Dashboard overview – _pending update_
-- Bill creation form – _pending update_
-- Inventory analytics – _pending update_
+| Bill creation | Inventory analytics |
+| :---: | :---: |
+| [![Bill creation form with customer, vehicle and payment details](./docs/screenshots/bill-creation.png)](./docs/screenshots/bill-creation.png) | [![Inventory analytics showing sales pace, model-wise sales and 90+ day stock risk](./docs/screenshots/inventory-analytics.png)](./docs/screenshots/inventory-analytics.png) |
+| <sub><strong>Bill creation</strong> · customer, vehicle and payment details with optional inventory selection</sub> | <sub><strong>Inventory analytics</strong> · sales pace, model-wise units and 90+ day stock risk</sub> |
+
+> Screenshots are captured from the running application with illustrative sample data. High-resolution PNGs live in [`docs/screenshots`](./docs/screenshots).
 
 ## Getting Started
 
